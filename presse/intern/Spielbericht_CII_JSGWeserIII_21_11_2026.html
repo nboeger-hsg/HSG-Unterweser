@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spielbericht: JSG Weser III – HSG Unterweser II 28:42</title>
+<style>
+  :root { --schwarz:#05070A; --anthrazit:#14181E; --linie:#252B33; --weiss:#FFFFFF; --text:#D9DEE4; --grau:#8C96A3; --cyan:#00C2DC; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { background:var(--schwarz); }
+  body { color:var(--text); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif; font-size:17px; line-height:1.6; -webkit-text-size-adjust:100%; }
+  .seite { max-width:640px; margin:0 auto; }
+  .kond { font-family:"Roboto Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif; font-stretch:condensed; }
+  .kopf { position:relative; overflow:hidden; padding:30px 22px 28px; background:var(--anthrazit); }
+  .kopf::after { content:""; position:absolute; right:-70px; top:0; width:130px; height:100%; background:var(--cyan); transform:skewX(-18deg); opacity:.9; }
+  .kopf-inhalt { position:relative; z-index:1; padding-right:60px; }
+  .chev { display:flex; gap:4px; margin-bottom:14px; }
+  .chev i { width:0; height:0; border-top:11px solid transparent; border-bottom:11px solid transparent; border-left:12px solid var(--cyan); }
+  .chev i:nth-child(2){opacity:.7} .chev i:nth-child(3){opacity:.4}
+  .rubrik { display:inline-block; background:var(--cyan); color:var(--schwarz); font-weight:800; font-size:13px; letter-spacing:.08em; padding:4px 10px; margin-bottom:16px; }
+  .teams { color:var(--weiss); font-weight:700; font-size:17px; line-height:1.35; text-transform:uppercase; letter-spacing:.02em; }
+  .teams span { color:var(--grau); }
+  .ergebnis { color:var(--weiss); font-weight:800; font-size:76px; line-height:1; margin:10px 0 6px; letter-spacing:-.02em; }
+  .halbzeit { color:var(--cyan); font-weight:700; font-size:18px; }
+  main { padding:28px 22px 10px; }
+  h1 { color:var(--weiss); font-size:28px; line-height:1.15; font-weight:800; margin-bottom:16px; }
+  .teaser { color:var(--weiss); font-size:18px; margin-bottom:22px; }
+  p { margin-bottom:16px; }
+  .kacheln { display:flex; gap:10px; margin:6px 0 22px; }
+  .kachel { flex:1; background:var(--anthrazit); border:2px solid var(--cyan); padding:12px 8px; text-align:center; }
+  .kachel b { display:block; color:var(--cyan); font-size:34px; line-height:1.1; font-weight:800; }
+  .kachel span { color:var(--weiss); font-size:13px; }
+  .verlauf { margin:6px 0 22px; background:var(--anthrazit); padding:16px 18px 12px; }
+  .verlauf h2 { color:var(--cyan); font-size:15px; font-weight:800; letter-spacing:.08em; margin-bottom:10px; }
+  .vz { display:flex; gap:12px; padding:5px 0; border-top:1px solid var(--linie); font-size:15px; }
+  .vz:first-of-type { border-top:none; }
+  .vz b { flex:0 0 64px; color:var(--grau); font-weight:600; }
+  .vz span { flex:0 0 58px; color:var(--weiss); font-weight:700; }
+  .vz em { font-style:normal; color:var(--text); }
+  .block { margin:28px 0 8px; background:var(--anthrazit); border-left:5px solid var(--cyan); padding:20px 20px 10px; }
+  .block h2 { color:var(--cyan); font-size:19px; font-weight:800; letter-spacing:.04em; margin-bottom:12px; }
+  .zeile { display:flex; gap:14px; padding:8px 0; border-top:1px solid var(--linie); }
+  .zeile:first-of-type { border-top:none; }
+  .zeile dt { flex:0 0 118px; color:var(--grau); font-size:15px; }
+  .zeile dd { flex:1; color:var(--weiss); font-size:16px; }
+  .video { margin:26px 0 0; background:var(--anthrazit); border:2px solid var(--cyan); padding:18px 20px; }
+  .video strong { display:block; color:var(--cyan); font-size:19px; margin-bottom:4px; }
+  .tipp { margin:26px 0 30px; background:var(--cyan); color:var(--schwarz); padding:20px; }
+  .tipp strong { display:block; font-size:19px; margin-bottom:4px; }
+  .tipp a { color:var(--schwarz); text-decoration:underline; font-weight:700; word-break:break-word; }
+  .qr { display:flex; gap:16px; align-items:center; margin-top:14px; }
+  .qr img { width:120px; height:120px; background:#fff; flex:0 0 120px; }
+  a:focus-visible { outline:2px solid var(--weiss); outline-offset:3px; }
+  footer { padding:0 22px 34px; color:var(--grau); font-size:13px; }
+  @media (max-width:380px) { .ergebnis { font-size:62px; } .zeile { flex-direction:column; gap:0; } .zeile dt { flex:none; } .kachel b { font-size:28px; } }
+</style>
+</head>
+<body>
+<div class="seite">
+  <header class="kopf">
+    <div class="kopf-inhalt">
+      <div class="chev" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="rubrik">SPIELBERICHT · AUSWÄRTSSIEG</div>
+      <div class="teams kond">JSG Weser III <span>gegen</span><br>HSG Unterweser II</div>
+      <div class="ergebnis kond">28:42</div>
+      <div class="halbzeit kond">Halbzeit 15:29</div>
+    </div>
+  </header>
+
+  <main>
+    <h1 class="kond">Von der ersten Sekunde an: CII gewinnt in Schiffdorf mit 42:28</h1>
+
+    <p class="teaser">Die männliche CII der HSG Unterweser hat am Samstag bei der JSG Weser III mit 42:28 gewonnen. Nach 20 Sekunden lag die Mannschaft vorn und gab die Führung bis zum Abpfiff nicht mehr her. Zur Pause stand es bereits 15:29.</p>
+
+    <p>Schneller lässt sich ein Spiel kaum eröffnen: Nach 98 Sekunden stand es 0:4. Die Gastgeber verkürzten bis zur achten Minute auf 7:9, dann zog die CII endgültig davon. Zwischen der 8. und 16. Minute gelangen zehn Tore in Folge zum 7:19. Mitten in diesem Lauf nahm die JSG beim 7:15 ihre Auszeit, stoppen ließ sich die HSG davon nicht.</p>
+
+    <p>Auch das 7-Meter-Tor zum 10:22 und ein Treffer in derselben Spielminute zum 10:23 passten ins Bild. In der 22. Minute wuchs der Vorsprung beim 13:29 auf 16 Tore, mit 15:29 ging es in die Kabine. 29 Treffer in 25 Minuten – eine erste Halbzeit, die man so schnell nicht vergisst.</p>
+
+    <p>Nach dem Seitenwechsel blieb die Partie ausgeglichen, die zweite Hälfte endete 13:13. Die JSG kam zwischenzeitlich auf 23:35 heran, das Trainerteam um Tammo Drieling und Kevin Bräuling reagierte mit der zweiten Auszeit. Kurz darauf musste die HSG nach zwei Zeitstrafen innerhalb von 20 Sekunden in doppelter Unterzahl spielen – und traf genau in dieser Phase zum 23:36. In den letzten zehn Minuten machte die CII sechs der zehn Tore und setzte mit dem 28:42 den Schlusspunkt.</p>
+
+    <p>Sechs verschiedene Spieler trugen sich in die Torschützenliste ein. 42 Tore sind nach den 53 in Hagen der zweitbeste Wert der Saison. Nach den beiden Niederlagen gegen die Spitzenteams aus Hagen und von der JSG Weser II ist die CII damit zurück in der Erfolgsspur: 6 Spiele, 7:5 Punkte, 212:169 Tore.</p>
+
+    <p>Weiter geht es am Samstag, 28. November, um 14:45 Uhr mit dem Heimspiel gegen die HG Bremerhaven in der Großsporthalle Rodenkirchen.</p>
+
+    <div class="kacheln">
+      <div class="kachel kond"><b>0:4</b><span>nach 98 Sekunden</span></div>
+      <div class="kachel kond"><b>10:0</b><span>Lauf zum 19:7</span></div>
+      <div class="kachel kond"><b>+16</b><span>höchste Führung</span></div>
+    </div>
+
+    <section class="verlauf">
+      <h2 class="kond">SPIELVERLAUF (AUS HSG-SICHT)</h2>
+      <div class="vz"><b>1. Min.</b><span>1:0</span><em>Führung nach 20 Sekunden</em></div>
+      <div class="vz"><b>2. Min.</b><span>4:0</span><em>Blitzstart</em></div>
+      <div class="vz"><b>8. Min.</b><span>9:7</span><em>JSG verkürzt</em></div>
+      <div class="vz"><b>16. Min.</b><span>19:7</span><em>zehn Tore in Folge</em></div>
+      <div class="vz"><b>22. Min.</b><span>29:13</span><em>höchste Führung, +16</em></div>
+      <div class="vz"><b>Pause</b><span>29:15</span><em>29 Tore in 25 Minuten</em></div>
+      <div class="vz"><b>40. Min.</b><span>36:23</span><em>Tor in doppelter Unterzahl</em></div>
+      <div class="vz"><b>48. Min.</b><span>42:28</span><em>Schlusspunkt</em></div>
+    </section>
+
+    <section class="block">
+      <h2 class="kond">SPIELINFO</h2>
+      <dl>
+        <div class="zeile"><dt>Partie</dt><dd>JSG Weser III – HSG Unterweser II</dd></div>
+        <div class="zeile"><dt>Ergebnis</dt><dd>28:42 (15:29)</dd></div>
+        <div class="zeile"><dt>Datum</dt><dd>Samstag, 21.11.2026, 14:00 Uhr</dd></div>
+        <div class="zeile"><dt>Halle</dt><dd>Schiffdorf, SH Sonderschule</dd></div>
+        <div class="zeile"><dt>Siebenmeter</dt><dd>JSG 1/1, HSG 1/1</dd></div>
+        <div class="zeile"><dt>Zeitstrafen</dt><dd>JSG 2, HSG 3</dd></div>
+        <div class="zeile"><dt>Auszeiten</dt><dd>JSG 1, HSG 2</dd></div>
+        <div class="zeile"><dt>Bilanz HSG</dt><dd>6 Spiele, 3 Siege, 1 Unentschieden, 2 Niederlagen<br>7:5 Punkte, 212:169 Tore</dd></div>
+        <div class="zeile"><dt>Nächstes Spiel</dt><dd>Sa, 28.11.2026, 14:45 Uhr<br>HSG Unterweser II – HG Bremerhaven<br>Großsporthalle Rodenkirchen</dd></div>
+      </dl>
+    </section>
+
+    <div class="video">
+      <strong>Premiere im Kanal</strong>
+      Der WhatsApp-Kanal der CII hat die 100 Follower geknackt. Als Dankeschön feiert heute nach dem Spiel das erste animierte CII-Musikvideo im Kanal Premiere.
+    </div>
+
+    <div class="tipp">
+      <strong>Folgt der CII auf WhatsApp</strong>
+      <a href="https://whatsapp.com/channel/0029VbEOdsD9sBIFFLcDXw1S">whatsapp.com/channel/0029VbEOdsD9sBIFFLcDXw1S</a>
+      <div class="qr">
+        <img src="data:image/png;base64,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" alt="QR-Code zum WhatsApp-Kanal HSG Unterweser mjCII">
+        <div>Oder in WhatsApp „HSG Unterweser mjCII“ suchen. Tipp: Im Kanal oben die Glocke antippen, sonst kommen keine Benachrichtigungen.</div>
+      </div>
+      <p style="margin:16px 0 0">Alle Informationen in der HSG Unterweser CII App:<br>
+      <a href="https://nboeger-hsg.github.io/HSG-Unterweser/">nboeger-hsg.github.io/HSG-Unterweser</a></p>
+    </div>
+  </main>
+
+  <footer>HSG Unterweser – männliche Jugend CII, Saison 2026/27. Grundlage: offizieller Spielbericht Nr. 16234, Stand 21.11.2026, 15:13 Uhr, noch nicht genehmigt.</footer>
+</div>
+</body>
+</html>
