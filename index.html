@@ -934,9 +934,46 @@ function fmtTime(t) {
   return String(t);
 }
 function isPlayed(g) { return g.scoreH !== undefined && g.scoreH !== null && g.scoreH !== ""; }
+
+// Google Sheets wandelt eine reine Datums-/Uhrzeit-Zeichenkette in der Zelle
+// gelegentlich automatisch in einen echten Datums-/Uhrzeit-Wert um; beim
+// Zurücklesen kommt dann ein voller ISO-Zeitstempel statt des erwarteten
+// reinen "YYYY-MM-DD" bzw. "HH:MM" an. <input type="date">/<input
+// type="time"> können so einen Wert nicht anzeigen (das Feld erscheint leer)
+// — Ursache dafür, dass Datum/Uhrzeit beim Bearbeiten eines Spiels scheinbar
+// "vergessen" wurden und erneut eingegeben werden mussten. Normalisiert
+// defensiv zurück ins erwartete Format, unabhängig davon, was ankommt.
+function normalizeDateStr(v) {
+  if (!v) return "";
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return "";
+  try {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin", year:"numeric", month:"2-digit", day:"2-digit" }).format(d);
+  } catch(e) { return ""; }
+}
+// Google Sheets kodiert eine reine Uhrzeit immer auf dem fixen Stichtag
+// 30.12.1899 (Lotus-1-2-3-Epoche) — dieser Stichtag liegt unabhängig vom
+// tatsächlichen Spieltermin immer in der Winterzeit, daher wendet Apps
+// Script beim Zurücklesen durchgehend den MEZ-Versatz (+1h) an, auch für
+// Spiele, die real in der Sommerzeit stattfinden (empirisch anhand echter
+// Sheet-Werte bestätigt: ein Spiel im April mit Anwurf 16:30 kommt als
+// "...T15:30:00.000Z" zurück, nicht "...T14:30:00.000Z" wie bei MESZ). Der
+// zweite Parameter wird daher bewusst ignoriert und nur der Kompatibilität
+// halber beibehalten; echte Zeitzonen-Umrechnung auf den Stichtag selbst
+// wäre ohnehin unzuverlässig, da es Sommerzeit in Deutschland erst ab 1916 gab.
+function normalizeTimeStr(v) {
+  if (!v) return "";
+  if (/^\d{2}:\d{2}$/.test(v)) return v;
+  const d = new Date(v);
+  if (isNaN(d.getTime())) return "";
+  const hh = ((d.getUTCHours() + 1) % 24 + 24) % 24;
+  return String(hh).padStart(2,"0") + ":" + String(d.getUTCMinutes()).padStart(2,"0");
+}
+
 function sortByDate(list) {
   return list.slice().sort((a,b) => {
-    const da=a.date||"", db=b.date||"";
+    const da=normalizeDateStr(a.date), db=normalizeDateStr(b.date);
     return da<db?-1:da>db?1:(a.time||"").localeCompare(b.time||"");
   });
 }
@@ -970,7 +1007,7 @@ function splitScorerEntries(note) {
 }
 
 // Parst eine einzelne Torschützen-Notiz in ihre Einzel-Einträge
-// {name, tore, m7t, m7v, raw}. Wird sowohl für die aggregierte
+// {name, tore, m7t, m7v, paraden, raw}. Wird sowohl für die aggregierte
 // Torjägerliste (parseScorers, über alle Spiele) als auch für das
 // Admin-Kader-Formular (ein einzelnes Spiel, zum Vorbelegen beim
 // Bearbeiten) verwendet.
@@ -986,7 +1023,13 @@ function parseNoteEntries(note) {
     const name = fixName(m[1]);
     const tore = parseInt(m[2]);
     const m7 = part.match(/7\s*M\s*(\d+)\s*\/\s*(\d+)/i);
-    out.push({ name, tore, m7t: m7 ? parseInt(m7[1]) : null, m7v: m7 ? parseInt(m7[2]) : null, raw: part });
+    const mParaden = part.match(/Paraden\D*(\d+)/i);
+    out.push({
+      name, tore,
+      m7t: m7 ? parseInt(m7[1]) : null, m7v: m7 ? parseInt(m7[2]) : null,
+      paraden: mParaden ? parseInt(mParaden[1]) : null,
+      raw: part
+    });
   });
   return out;
 }
@@ -995,11 +1038,12 @@ function parseScorers(gameList) {
   const map = {};
   gameList.filter(g=>g.note&&g.note.trim()).forEach(g=>{
     parseNoteEntries(g.note).forEach(e=>{
-      if(!map[e.name]) map[e.name]={name:e.name,tore:0,spiele:0,m7t:0,m7v:0,best:0};
+      if(!map[e.name]) map[e.name]={name:e.name,tore:0,spiele:0,m7t:0,m7v:0,best:0,paraden:0};
       map[e.name].tore += e.tore;
       map[e.name].spiele++;
       map[e.name].best = Math.max(map[e.name].best, e.tore);
       if(e.m7t!=null){ map[e.name].m7t+=e.m7t; map[e.name].m7v+=e.m7v; }
+      if(e.paraden!=null){ map[e.name].paraden+=e.paraden; }
     });
   });
   return Object.values(map).sort((a,b)=>b.tore-a.tore);
@@ -1163,6 +1207,18 @@ function playerGoalsIn(vorname, seasonId) {
   return hit ? hit.tore : 0;
 }
 
+// Paraden werden pro Spieltag im Kader-Formular miterfasst (siehe
+// buildNoteFromKaderForm) und hier — wie die Tore — über alle Spiele der
+// Saison aufsummiert, statt wie bisher manuell am Spieler gepflegt zu werden.
+function playerSavesIn(vorname, seasonId) {
+  const season = STATE.seasons[seasonId];
+  if (!season || !vorname) return 0;
+  const scorers = parseScorers(season.games || []);
+  const target = fixName(vorname.trim()).toLowerCase();
+  const hit = scorers.find(s => s.name.toLowerCase() === target);
+  return hit ? (hit.paraden||0) : 0;
+}
+
 function playerCardHTML(p) {
   const staff = istBetreuerstab(p);
   const placeholder = `<img class="ph-ph" src="icon.png" alt=""/>`;
@@ -1182,7 +1238,7 @@ function playerCardHTML(p) {
     const istTorwart = p.position === "TW";
     stats = `<div class="player-stats">
         <div class="player-stat"><div class="v">${toreNow}</div><div class="l">Tore 26/27</div></div>
-        ${istTorwart?`<div class="player-stat"><div class="v">${p.paradenAktuell||0}</div><div class="l">Paraden 26/27</div></div>`:""}
+        ${istTorwart?`<div class="player-stat"><div class="v">${playerSavesIn(p.vorname,"2026-27")}</div><div class="l">Paraden 26/27</div></div>`:""}
         <div class="player-stat"><div class="v">${torePrev}</div><div class="l">Tore 25/26</div></div>
         ${istTorwart?`<div class="player-stat"><div class="v">${p.paradenVorsaison||0}</div><div class="l">Paraden 25/26</div></div>`:""}
       </div>`;
@@ -2662,9 +2718,12 @@ function buildNoteFromKaderForm() {
     const tore = parseInt(r.querySelector(".kp-tore").value || "0") || 0;
     const m7t = r.querySelector(".kp-m7t").value.trim();
     const m7v = r.querySelector(".kp-m7v").value.trim();
+    const paradenEl = r.querySelector(".kp-paraden");
+    const paraden = paradenEl ? paradenEl.value.trim() : "";
     const einheit = tore === 1 ? "Tor" : "Tore";
     const siebenM = (m7t !== "" && m7v !== "") ? ` (7M ${parseInt(m7t)||0}/${parseInt(m7v)||0})` : "";
-    return `${name} ${tore} ${einheit}${siebenM}`;
+    const paradenTxt = paraden !== "" ? ` (Paraden ${parseInt(paraden)||0})` : "";
+    return `${name} ${tore} ${einheit}${siebenM}${paradenTxt}`;
   });
   const extra = (document.getElementById("eNoteExtra")?.value || "").trim();
   if (extra) parts.push(extra);
@@ -2672,15 +2731,19 @@ function buildNoteFromKaderForm() {
 }
 
 function gameFormHTML(g) {
+  const dateVal = normalizeDateStr(g.date);
+  const timeVal = normalizeTimeStr(g.time);
   const entries = parseNoteEntries(g.note || "");
   const matched = new Set();
   const kaderRows = nonStaffRoster().map(p => {
     const e = entries.find(x => x.name === fixName(p.vorname) && !matched.has(x));
     if (e) matched.add(e);
+    const isTW = p.position === "TW";
     const checked = e ? "checked" : "";
     const tore = e ? e.tore : "";
     const m7t = e && e.m7t!=null ? e.m7t : "";
     const m7v = e && e.m7v!=null ? e.m7v : "";
+    const paraden = e && e.paraden!=null ? e.paraden : "";
     const trikot = (p.nummer!=null && p.nummer!=="") ? "#"+p.nummer+" " : "";
     return `<div class="kp-row" data-name="${fixName(p.vorname)}" style="display:flex;align-items:center;gap:6px;padding:7px 0;border-top:1px solid var(--b1)">
       <span style="flex:1;display:flex;align-items:center;gap:7px;font-size:13px;color:var(--white)">
@@ -2690,6 +2753,7 @@ function gameFormHTML(g) {
       <input type="number" class="kp-tore" min="0" placeholder="Tore" value="${tore}" style="width:58px;text-align:center;margin:0;padding:6px"/>
       <input type="number" class="kp-m7t" min="0" placeholder="7m&#10003;" value="${m7t}" style="width:48px;text-align:center;margin:0;padding:6px"/>
       <input type="number" class="kp-m7v" min="0" placeholder="7m&#35;" value="${m7v}" style="width:48px;text-align:center;margin:0;padding:6px"/>
+      ${isTW ? `<input type="number" class="kp-paraden" min="0" placeholder="Paraden" value="${paraden}" style="width:66px;text-align:center;margin:0;padding:6px"/>` : ""}
     </div>`;
   }).join("");
   const unmatched = entries.filter(e => !matched.has(e));
@@ -2698,8 +2762,8 @@ function gameFormHTML(g) {
   return `<div class="card">
     <label>Runde</label><input id="eRound" value="${g.round||''}"/>
     <div class="row2">
-      <div><label>Datum</label><input type="date" id="eDate" value="${g.date||''}"/></div>
-      <div><label>Uhrzeit</label><input type="time" id="eTime" value="${g.time||''}"/></div>
+      <div><label>Datum</label><input type="date" id="eDate" value="${dateVal}"/></div>
+      <div><label>Uhrzeit</label><input type="time" id="eTime" value="${timeVal}"/></div>
     </div>
     <label>Heimteam</label><input id="eTeamH" value="${g.teamHome||''}"/>
     <label>Gastteam</label><input id="eTeamA" value="${g.teamAway||''}"/>
@@ -2709,7 +2773,7 @@ function gameFormHTML(g) {
       <div><label>Tore Gast</label><input type="number" id="eScoreA" value="${g.scoreA??''}"/></div>
     </div>
     <label>Kader &amp; Tore</label>
-    <div style="font-size:11px;color:var(--muted);margin:-2px 0 2px">Haken = hat mitgespielt (auch ohne Tor ankreuzen!). 7m-Felder nur bei eigenen Versuchen ausfüllen.</div>
+    <div style="font-size:11px;color:var(--muted);margin:-2px 0 2px">Haken = hat mitgespielt (auch ohne Tor ankreuzen!). 7m-Felder nur bei eigenen Versuchen ausfüllen. Bei Torhütern zusätzlich Paraden eintragen.</div>
     <div style="background:var(--bg3);border:1px solid var(--b1);border-radius:8px;padding:0 10px;margin-bottom:10px">${kaderRows}</div>
     ${unmatched.length ? `<label>Sonstiges (nicht zuordenbarer Alttext, wird unverändert übernommen)</label><textarea id="eNoteExtra" rows="2">${unmatchedText}</textarea>` : `<input type="hidden" id="eNoteExtra" value=""/>`}
     <label>PDF-Spielbericht URL</label><input id="ePdf" value="${g.pdf||''}"/>
@@ -2739,9 +2803,9 @@ function playerFormHTML(p) {
       </select></div>
     </div>
     <div style="font-size:10px;color:var(--muted);margin:-4px 0 8px">Bei Trainer/Co-Trainer/Betreuer werden Trikotnummer und Tore auf der Karte ausgeblendet.</div>
-    <div id="pParadenWrap" class="row2" style="display:${p.position==='TW'?'grid':'none'}">
-      <div><label>Paraden 26/27</label><input type="number" min="0" id="pParadenAktuell" value="${p.paradenAktuell??''}"/></div>
-      <div><label>Paraden 25/26</label><input type="number" min="0" id="pParadenVorsaison" value="${p.paradenVorsaison??''}"/></div>
+    <div id="pParadenWrap" style="display:${p.position==='TW'?'block':'none'}">
+      <div style="font-size:11px;color:var(--muted);margin-bottom:8px">Paraden 26/27: <strong style="color:var(--white)">${playerSavesIn(p.vorname,"2026-27")}</strong> — wird automatisch aus den Spieltagen (Kader-Erfassung) berechnet.</div>
+      <label>Paraden 25/26 (Vorsaison, manuell)</label><input type="number" min="0" id="pParadenVorsaison" value="${p.paradenVorsaison??''}"/>
     </div>
     <div class="row2">
       <div><label>Geburtstag – Tag</label><input type="number" id="pGebTag" min="1" max="31" value="${gTag||''}"/></div>
@@ -2752,13 +2816,13 @@ function playerFormHTML(p) {
     <label>Lieblingsfarbe</label><input id="pFarbe" value="${p.lieblingsfarbe||''}"/>
     <label>Lieblingstier</label><input id="pTier" value="${p.lieblingstier||''}"/>
     <label>Lieblingsessen</label><input id="pEssen" value="${p.lieblingsessen||''}"/>
-    <div style="font-size:10px;color:var(--muted);line-height:1.5">Tore der laufenden Saison (26/27) und der Vorsaison (25/26) werden automatisch aus der Torschützenliste übernommen (Name muss übereinstimmen). Paraden gibt es dort nicht — bei Torwart-Position bitte manuell nach jedem Spiel nachtragen.</div>
+    <div style="font-size:10px;color:var(--muted);line-height:1.5">Tore und Paraden der laufenden Saison (26/27) werden automatisch aus den Spieltagen (Kader-Erfassung je Spiel) übernommen (Name muss übereinstimmen). Tore der Vorsaison (25/26) ebenso; Paraden der Vorsaison werden mangels Spieltag-Erfassung weiterhin manuell gepflegt.</div>
   </div>`;
 }
 
 function toggleParadenFields() {
   const wrap = document.getElementById("pParadenWrap");
-  if(wrap) wrap.style.display = document.getElementById("pPosition").value === "TW" ? "grid" : "none";
+  if(wrap) wrap.style.display = document.getElementById("pPosition").value === "TW" ? "block" : "none";
 }
 
 function addNewPlayer() {
@@ -2784,12 +2848,9 @@ function savePlayer() {
   p.nummer = nummer!==""?parseInt(nummer):"";
   p.position = document.getElementById("pPosition").value;
   if(p.position === "TW") {
-    const paradenA = document.getElementById("pParadenAktuell").value;
     const paradenV = document.getElementById("pParadenVorsaison").value;
-    p.paradenAktuell = paradenA!==""?parseInt(paradenA):"";
     p.paradenVorsaison = paradenV!==""?parseInt(paradenV):"";
   } else {
-    p.paradenAktuell = "";
     p.paradenVorsaison = "";
   }
   const tag = document.getElementById("pGebTag").value;
