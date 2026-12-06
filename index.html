@@ -969,22 +969,37 @@ function splitScorerEntries(note) {
   return parts;
 }
 
+// Parst eine einzelne Torschützen-Notiz in ihre Einzel-Einträge
+// {name, tore, m7t, m7v, raw}. Wird sowohl für die aggregierte
+// Torjägerliste (parseScorers, über alle Spiele) als auch für das
+// Admin-Kader-Formular (ein einzelnes Spiel, zum Vorbelegen beim
+// Bearbeiten) verwendet.
+function parseNoteEntries(note) {
+  if (!note || !note.trim()) return [];
+  const out = [];
+  splitScorerEntries(note).forEach(part => {
+    part = part.trim();
+    if (!part) return;
+    // Matcht: "Name Zahl Tor..."  UND  "Name Zahl (7M..."  UND  "Name Zahl" am Ende
+    const m = part.match(/^([A-ZÄÖÜa-zäöü\-]+)\s+(\d+)(?:\s+Tor|\s*\(|\s*$)/i);
+    if (!m) return;
+    const name = fixName(m[1]);
+    const tore = parseInt(m[2]);
+    const m7 = part.match(/7\s*M\s*(\d+)\s*\/\s*(\d+)/i);
+    out.push({ name, tore, m7t: m7 ? parseInt(m7[1]) : null, m7v: m7 ? parseInt(m7[2]) : null, raw: part });
+  });
+  return out;
+}
+
 function parseScorers(gameList) {
   const map = {};
   gameList.filter(g=>g.note&&g.note.trim()).forEach(g=>{
-    splitScorerEntries(g.note).forEach(part=>{
-      part = part.trim();
-      // Matcht: "Name Zahl Tor..."  UND  "Name Zahl (7M..."  UND  "Name Zahl" am Ende
-      const m = part.match(/^([A-ZÄÖÜa-zäöü\-]+)\s+(\d+)(?:\s+Tor|\s*\(|\s*$)/i);
-      if(!m) return;
-      const name = fixName(m[1]);
-      const tore = parseInt(m[2]);
-      const m7 = part.match(/7\s*M\s*(\d+)\s*\/\s*(\d+)/i);
-      if(!map[name]) map[name]={name,tore:0,spiele:0,m7t:0,m7v:0,best:0};
-      map[name].tore += tore;
-      map[name].spiele++;
-      map[name].best = Math.max(map[name].best, tore);
-      if(m7){ map[name].m7t+=parseInt(m7[1]); map[name].m7v+=parseInt(m7[2]); }
+    parseNoteEntries(g.note).forEach(e=>{
+      if(!map[e.name]) map[e.name]={name:e.name,tore:0,spiele:0,m7t:0,m7v:0,best:0};
+      map[e.name].tore += e.tore;
+      map[e.name].spiele++;
+      map[e.name].best = Math.max(map[e.name].best, e.tore);
+      if(e.m7t!=null){ map[e.name].m7t+=e.m7t; map[e.name].m7v+=e.m7v; }
     });
   });
   return Object.values(map).sort((a,b)=>b.tore-a.tore);
@@ -2625,7 +2640,61 @@ function renderEnter() {
   el.innerHTML = h;
 }
 
+// Kader ohne Trainer-/Betreuerstab, sortiert nach Trikotnummer — identische
+// Sortierung wie in renderSpieler().
+function nonStaffRoster() {
+  return (STATE.players||[]).filter(p=>!istBetreuerstab(p)).slice().sort((a,b)=>{
+    const na = a.nummer==null||a.nummer===""?999:parseInt(a.nummer);
+    const nb = b.nummer==null||b.nummer===""?999:parseInt(b.nummer);
+    return na-nb;
+  });
+}
+
+// Baut aus dem Kader-Formular (Haken + Tore + optional 7m) wieder einen
+// Notiz-Text im bisherigen Format auf ("Name X Tore (7M a/b); ..."), damit
+// Apps Script, Backup/Restore und parseScorers() unverändert bleiben. Nicht
+// zuordenbarer Alttext aus "Sonstiges" wird unverändert angehängt, damit bei
+// bereits erfassten Spielen nichts verloren geht.
+function buildNoteFromKaderForm() {
+  const rows = Array.from(document.querySelectorAll(".kp-row"));
+  const parts = rows.filter(r => r.querySelector(".kp-played").checked).map(r => {
+    const name = r.dataset.name;
+    const tore = parseInt(r.querySelector(".kp-tore").value || "0") || 0;
+    const m7t = r.querySelector(".kp-m7t").value.trim();
+    const m7v = r.querySelector(".kp-m7v").value.trim();
+    const einheit = tore === 1 ? "Tor" : "Tore";
+    const siebenM = (m7t !== "" && m7v !== "") ? ` (7M ${parseInt(m7t)||0}/${parseInt(m7v)||0})` : "";
+    return `${name} ${tore} ${einheit}${siebenM}`;
+  });
+  const extra = (document.getElementById("eNoteExtra")?.value || "").trim();
+  if (extra) parts.push(extra);
+  return parts.join("; ");
+}
+
 function gameFormHTML(g) {
+  const entries = parseNoteEntries(g.note || "");
+  const matched = new Set();
+  const kaderRows = nonStaffRoster().map(p => {
+    const e = entries.find(x => x.name === fixName(p.vorname) && !matched.has(x));
+    if (e) matched.add(e);
+    const checked = e ? "checked" : "";
+    const tore = e ? e.tore : "";
+    const m7t = e && e.m7t!=null ? e.m7t : "";
+    const m7v = e && e.m7v!=null ? e.m7v : "";
+    const trikot = (p.nummer!=null && p.nummer!=="") ? "#"+p.nummer+" " : "";
+    return `<div class="kp-row" data-name="${fixName(p.vorname)}" style="display:flex;align-items:center;gap:6px;padding:7px 0;border-top:1px solid var(--b1)">
+      <span style="flex:1;display:flex;align-items:center;gap:7px;font-size:13px;color:var(--white)">
+        <input type="checkbox" class="kp-played" ${checked} style="width:18px;height:18px;flex-shrink:0;margin:0"/>
+        ${trikot}${p.vorname}
+      </span>
+      <input type="number" class="kp-tore" min="0" placeholder="Tore" value="${tore}" style="width:58px;text-align:center;margin:0;padding:6px"/>
+      <input type="number" class="kp-m7t" min="0" placeholder="7m&#10003;" value="${m7t}" style="width:48px;text-align:center;margin:0;padding:6px"/>
+      <input type="number" class="kp-m7v" min="0" placeholder="7m&#35;" value="${m7v}" style="width:48px;text-align:center;margin:0;padding:6px"/>
+    </div>`;
+  }).join("");
+  const unmatched = entries.filter(e => !matched.has(e));
+  const unmatchedText = unmatched.map(e => e.raw.trim()).join("; ");
+
   return `<div class="card">
     <label>Runde</label><input id="eRound" value="${g.round||''}"/>
     <div class="row2">
@@ -2639,9 +2708,10 @@ function gameFormHTML(g) {
       <div><label>Tore Heim</label><input type="number" id="eScoreH" value="${g.scoreH??''}"/></div>
       <div><label>Tore Gast</label><input type="number" id="eScoreA" value="${g.scoreA??''}"/></div>
     </div>
-    <label>Torschützen (Leon 5 Tore; Max 3 Tore; Ben 2 Tore (7M 1/1); Jonas 0 Tore)</label>
-    <textarea id="eNote" rows="3">${g.note||''}</textarea>
-    <div style="font-size:11px;color:var(--muted);margin:-4px 0 10px">Auch Spieler <strong>ohne Tor</strong> mit "Name 0 Tore" eintragen — sonst zählt die Torjägerliste ihre Einsätze an diesem Spieltag nicht mit und der Schnitt verfälscht sich.</div>
+    <label>Kader &amp; Tore</label>
+    <div style="font-size:11px;color:var(--muted);margin:-2px 0 2px">Haken = hat mitgespielt (auch ohne Tor ankreuzen!). 7m-Felder nur bei eigenen Versuchen ausfüllen.</div>
+    <div style="background:var(--bg3);border:1px solid var(--b1);border-radius:8px;padding:0 10px;margin-bottom:10px">${kaderRows}</div>
+    ${unmatched.length ? `<label>Sonstiges (nicht zuordenbarer Alttext, wird unverändert übernommen)</label><textarea id="eNoteExtra" rows="2">${unmatchedText}</textarea>` : `<input type="hidden" id="eNoteExtra" value=""/>`}
     <label>PDF-Spielbericht URL</label><input id="ePdf" value="${g.pdf||''}"/>
     <label>&#128247; Google-Fotos-Album (Link)</label><input id="eFotoalbum" type="url" inputmode="url" placeholder="https://photos.app.goo.gl/..." value="${safeAlbumUrl(g.fotoalbum)}"/>
   </div>`;
@@ -2890,7 +2960,7 @@ function saveGame() {
   const sa = document.getElementById("eScoreA").value;
   g.scoreH = sh!==""?parseInt(sh):undefined;
   g.scoreA = sa!==""?parseInt(sa):undefined;
-  g.note   = document.getElementById("eNote").value.trim();
+  g.note   = buildNoteFromKaderForm();
   g.pdf    = document.getElementById("ePdf").value.trim();
   const faRoh = (document.getElementById("eFotoalbum")?.value||"").trim();
   if (faRoh && !safeAlbumUrl(faRoh)) {
