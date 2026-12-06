@@ -949,10 +949,30 @@ function result(g) {
 }
 function fixName(n) { return NAME_FIX[n] || n; }
 
+// Trennt eine Torschützen-Notiz in einzelne Spieler-Einträge. Erwartet wird
+// ";" als Trenner, in der Praxis wird aber gelegentlich versehentlich "," statt
+// ";" getippt (z.B. "Max 8 Tore, Rocket 2 Tore") oder eine ganze Notiz komplett
+// mit Kommas statt Semikolons erfasst — ein reines split(";") würde dann den
+// Rest der Notiz (oder bei durchgängigen Kommas: alle Spieler außer dem
+// ersten) stillschweigend verschlucken. Klammerinhalt wie "(7M 1/3)" bleibt
+// davon unberührt, falls darin je ein Komma vorkäme.
+function splitScorerEntries(note) {
+  const parts = [];
+  let depth = 0, cur = "";
+  for (const ch of note) {
+    if (ch === "(") depth++;
+    else if (ch === ")") depth = Math.max(0, depth - 1);
+    if ((ch === ";" || ch === ",") && depth === 0) { parts.push(cur); cur = ""; }
+    else cur += ch;
+  }
+  if (cur.trim()) parts.push(cur);
+  return parts;
+}
+
 function parseScorers(gameList) {
   const map = {};
   gameList.filter(g=>g.note&&g.note.trim()).forEach(g=>{
-    g.note.split(";").forEach(part=>{
+    splitScorerEntries(g.note).forEach(part=>{
       part = part.trim();
       // Matcht: "Name Zahl Tor..."  UND  "Name Zahl (7M..."  UND  "Name Zahl" am Ende
       const m = part.match(/^([A-ZÄÖÜa-zäöü\-]+)\s+(\d+)(?:\s+Tor|\s*\(|\s*$)/i);
