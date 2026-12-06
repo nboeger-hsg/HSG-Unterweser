@@ -252,7 +252,7 @@ label{font-size:11px;color:var(--muted);margin-bottom:3px;display:block;letter-s
     <div class="tab" onclick="showTab('spielplan',this)"><span class="ti">&#128197;</span>Spielplan</div>
     <div class="tab" onclick="showTab('highlights',this)"><span class="ti">&#11088;</span>Highlights</div>
     <div class="tab" onclick="showTab('fotos',this)"><span class="ti">&#128247;</span>Fotos</div>
-    <div class="tab" onclick="showTab('songs',this)"><span class="ti">&#127925;</span>Songs</div>
+    <div class="tab" onclick="showTab('links',this)"><span class="ti">&#128279;</span>Links</div>
     <div class="tab" onclick="showTab('presse',this)"><span class="ti">&#128240;</span>Presse</div>
     <div class="tab" onclick="showTab('enter',this)"><span class="ti">&#9999;</span>Admin</div>
     <div class="tab" onclick="showTab('impressum',this)"><span class="ti">&#8505;</span>Impressum</div>
@@ -266,7 +266,7 @@ label{font-size:11px;color:var(--muted);margin-bottom:3px;display:block;letter-s
   <div class="view pad"    id="view-spielplan"></div>
   <div class="view pad"    id="view-highlights"></div>
   <div class="view"        id="view-fotos"></div>
-  <div class="view pad"    id="view-songs"></div>
+  <div class="view pad"    id="view-links"></div>
   <div class="view pad"    id="view-presse"></div>
   <div class="view pad"    id="view-enter"></div>
   <div class="view pad"    id="view-impressum"></div>
@@ -372,74 +372,16 @@ function alleAlbenListe() {
   });
 }
 /* ═══════════════════════════════════════════════════════════════
-   ANLEITUNG · SONGS VERWALTEN
+   LINKS · externe Verweise der CII
    ───────────────────────────────────────────────────────────────
-   MP3s liegen in songs/Teamsongs/. Neuer Song:
-     - MP3 nach songs/Teamsongs/ legen
-     - eine Zeile im SONGS-Array unten ergänzen  {title:"...", file:"...mp3"}
-       (Dateiname muss exakt passen, Groß/Kleinschreibung zählt)
-     - committen & pushen. Fertig.
-
-   Prüf-URL im Browser (Beispiel):
-     https://nboeger-hsg.github.io/HSG-Unterweser/songs/Teamsongs/HSG_Fan_Lied.mp3
+   Neuer Link: eine Zeile im LINKS-Array unten ergänzen + committen.
    ═══════════════════════════════════════════════════════════════ */
-// MIME-Type anhand der Dateiendung ermitteln (u.a. .m4a braucht audio/mp4,
-// nicht audio/mpeg — sonst spielen manche Browser/Safari die Datei nicht ab).
-function audioMime(file) {
-  const ext = (file||"").split(".").pop().toLowerCase();
-  return {mp3:"audio/mpeg", m4a:"audio/mp4", aac:"audio/aac", wav:"audio/wav", ogg:"audio/ogg"}[ext] || "audio/mpeg";
-}
-const SONG_BASE = FOTO_BASE + "songs/Teamsongs/";
-const SONGS = [
-  // Neuer Song: Datei nach songs/Teamsongs/ legen + eine Zeile hier + committen
-  {title:"Einlauf · HSG Plattdeutsch",                          file:"Einlauf _HSG_Plattdeutsch.m4a"},
-  {title:"Fanlied · HSG Feuer (Dt. Rock, Pop-Bass)",            file:"Fanlied_HSG_Feuer_DtRock_PopBass.m4a"},
-  {title:"Fanlied · HSG Feuer (Dt. Rock, Pop-Bass Duo)",        file:"Fanlied_HSG_Feuer_DtRock_PopBassDuo.m4a"},
-  {title:"Fanlied · HSG Feuer Remix (Bass Extrem)",             file:"Fanlied_HSG_Feuer_Remix_BassExtrem.m4a"},
-  {title:"Fanlied · HSG Feuer Remix (Stadion-Bass)",            file:"Fanlied_HSG_Feuer_Remix_StadionBass.m4a"},
-  {title:"Fanlied · HSG Eskalation (90er Dt. Rock)",            file:"Fanlied_HSG_Eskalation_90sDtRock.m4a"},
-  {title:"Fanlied · HSG Links der Weser (Dt. Rock, Stadion)",   file:"Fanlied_HSG_Links_der_Weser_DtRock_Stadion.m4a"},
-  {title:"Fanlied · HSG Links der Weser (Stadionrock, 180 BPM)",file:"Fanlied_HSG_Links_der_Weser_DtStadionRock_180BPM.m4a"},
-  {title:"Fanexperiment · HSG Feuer (Dt. Elektronik)",          file:"Fanexperiment_HSG_Feuer_DtElektronik.m4a"},
-  {title:"Halbzeit · HSG Eskalation (Dt. Rock, 98 BPM)",        file:"Halbzeit_HSG_Eskalation_98BPM_DtRock.m4a"},
-  {title:"Extrem · HSG Nur Lärm (Techno)",                      file:"Extrem_HSG_Nur_Lärm_Techno.m4a"},
-  {title:"Extrem · HSG Nur Lärm (Techno Extrem)",               file:"Extrem_HSG_Nur_Lärm_TechnoExtrem.m4a"},
-  {title:"Jingle · HSG Nur Lärm (Techno-Mix)",                  file:"Jingle_HSG_Nur_Lärm_TechnoMix.m4a"},
-  {title:"Schlusslied · HSG Helden (Dt. Rock)",                 file:"Schlusslied_HSG_Helden_DtRock.m4a"},
-  {title:"Schlusslied · HSG Scheiß drauf (Dt. Schlager)",       file:"Schlusslied_HSG_Scheiss_drauf_DtSchlager.m4a"},
-];
-
-/* ═══════════════════════════════════════════════════════════════
-   ANLEITUNG · TOR-JINGLE ERGÄNZEN
-   ───────────────────────────────────────────────────────────────
-   MP3s liegen in songs/Tor-Jingles/. Neuer Jingle:
-     - MP3 nach songs/Tor-Jingles/ legen
-     - eine Zeile im JINGLES-Array unten ergänzen: {id:"...", title:"...",
-       file:"...mp3"} — id muss eindeutig sein und bleibt stabil (wird für
-       die Abstimmung gespeichert, also nicht mehr ändern nach dem Start).
-     - committen & pushen. Fertig.
-   ═══════════════════════════════════════════════════════════════ */
-const JINGLE_BASE = FOTO_BASE + "songs/Tor-Jingles/";
-const JINGLES = [
-  // Neuer Tor-Jingle: Datei nach songs/Tor-Jingles/ legen + eine Zeile hier + committen
-  {id:"j-mockingbird",      title:"Mockingbird",       file:"01 Mockingbird.m4a"},
-  {id:"j-affen-1",          title:"Affen I",           file:"Affen I.m4a"},
-  {id:"j-affen-2",          title:"Affen II",          file:"Affen II.m4a"},
-  {id:"j-das-geht-ab",      title:"Das geht ab",       file:"Das geht ab.m4a"},
-  {id:"j-drink-tor-1",      title:"Drink Tor I",       file:"Drink Tor I.m4a"},
-  {id:"j-enter-sandman",    title:"Enter Sandman",     file:"Enter Sandman.m4a"},
-  {id:"j-feuer-hsg-2",      title:"Feuer HSG II",      file:"Feuer HSG II.m4a"},
-  {id:"j-fire",             title:"Fire",              file:"Fire.m4a"},
-  {id:"j-hsg-eskalation",   title:"HSG Eskalation",    file:"HSG Eskalation.m4a"},
-  {id:"j-horn-to-eden",     title:"Horn to Eden",      file:"Horn_ToEden.m4a"},
-  {id:"j-kernkraft-stadion",title:"Kernkraft Stadion", file:"Kernkraft Stadion.m4a"},
-  {id:"j-meet-her",         title:"Meet Her",          file:"MeetHer.m4a"},
-  {id:"j-popcorn",          title:"Popcorn",           file:"Popcorn.m4a"},
-  {id:"j-sandstorm",        title:"Sandstorm",         file:"Sandstorm.m4a"},
-  {id:"j-the-glen",         title:"The Glen",          file:"The Glen.m4a"},
-  {id:"j-tiamo-2",          title:"Ti Amo II",         file:"TiAmo II.m4a"},
-  {id:"j-yeah",             title:"Yeah",              file:"Yeah.m4a"},
-  {id:"j-nur-laerm-techno", title:"Nur Lärm (Techno-Mix)", file:"Jingle_HSG_Nur_Lärm_TechnoMix.m4a"},
+const LINKS = [
+  {icon:"&#128172;", label:"WhatsApp-Kanal",       url:"https://whatsapp.com/channel/0029VbEOdsD9sBIFFLcDXw1S"},
+  {icon:"&#128247;", label:"Instagram",            url:"https://www.instagram.com/hsgunterweser_mc2?utm_source=qr&avpt=MTRqZXBrYW94eDRidg=="},
+  {icon:"&#127760;", label:"HSG Unterweser Website", url:"https://hsg-unterweser.de/mc2-maennliche-jugend-c2/"},
+  {icon:"&#9654;",   label:"YouTube · Teamsongs",  url:"https://youtube.com/@ciiteamsongs?si=OsIEv4UNoSeLJqN9"},
+  {icon:"&#128196;", label:"Sponsorenmappe",        url:"https://drive.google.com/file/d/1sOmlkEwegMFhrnxUJuTcjMmU79ARc4AT/view?usp=drive_link"},
 ];
 
 const NAME_FIX = {"Roeckt":"Rocket","Röckt":"Rocket"};
@@ -575,8 +517,7 @@ let STATE = {
   highlights: [],  // Array von Highlight-Objekten
   players: [],     // Array von Spieler-Objekten (Sammelalbum)
   editPlayerId: null,
-  songsTab: "teamsongs", // "teamsongs" | "jingles"
-  jingleVotes: {}, // { [spielerId]: {jingleId, ts} } — eine Stimme pro Spieler, überschreibbar
+  jingleVotes: {}, // intern/Backend-kompatibel gehalten (Tor-Jingle-Feature entfernt, Alt-Stimmen bleiben in der Sicherung erhalten)
   presseIntern: [], // Array von {id, season, gameId, titel, datum, datei}
   presseExtern: [], // Array von {id, season, titel, quelle, datum, pdfDatei, link}
   presseSubTab: "intern", // "intern" | "extern"
@@ -772,7 +713,7 @@ async function syncAll() {
   LS.set("hsg_v7", {seasons: STATE.seasons, highlights: STATE.highlights, players: STATE.players, jingleVotes: STATE.jingleVotes, presseIntern: STATE.presseIntern, presseExtern: STATE.presseExtern});
   if (_seeded26 && data && data.seasons) { await saveAll(); }
   if (_playersHeal) { await saveAll("players"); }
-  if (!mediaPlaying()) renderActive();
+  renderActive();
 }
 
 function mergeGamesById(freshGames, localGames) {
@@ -962,7 +903,7 @@ function renderActive() {
     case "spielplan":  renderSpielplan();  break;
     case "highlights": renderHighlights(); break;
     case "fotos":      renderFotos();      break;
-    case "songs":      renderSongs();      break;
+    case "links":      renderLinks();      break;
     case "presse":     renderPresse();     break;
     case "enter":      renderEnter();      break;
     case "impressum":  renderImpressum();  break;
@@ -993,6 +934,12 @@ function fmtTime(t) {
   return String(t);
 }
 function isPlayed(g) { return g.scoreH !== undefined && g.scoreH !== null && g.scoreH !== ""; }
+function sortByDate(list) {
+  return list.slice().sort((a,b) => {
+    const da=a.date||"", db=b.date||"";
+    return da<db?-1:da>db?1:(a.time||"").localeCompare(b.time||"");
+  });
+}
 function ourScore(g) { return g.isHome ? g.scoreH : g.scoreA; }
 function oppScore(g) { return g.isHome ? g.scoreA : g.scoreH; }
 function result(g) {
@@ -1012,7 +959,7 @@ function parseScorers(gameList) {
       if(!m) return;
       const name = fixName(m[1]);
       const tore = parseInt(m[2]);
-      const m7 = part.match(/7M\s+(\d+)\/(\d+)/i);
+      const m7 = part.match(/7\s*M\s*(\d+)\s*\/\s*(\d+)/i);
       if(!map[name]) map[name]={name,tore:0,spiele:0,m7t:0,m7v:0,best:0};
       map[name].tore += tore;
       map[name].spiele++;
@@ -1065,8 +1012,11 @@ function renderOverview() {
   const goalsAg  = played.reduce((s,g)=>s+parseInt(oppScore(g)||0),0);
   const pts = wins*2 + draws;
   const rk = rank();
-  const next = gs.filter(g=>!isPlayed(g))[0];
-  const last = played[played.length-1];
+  const today = new Date().toISOString().slice(0,10);
+  const unplayedSorted = sortByDate(gs.filter(g=>!isPlayed(g)));
+  const next = unplayedSorted.find(g=>(g.date||"")>=today) || unplayedSorted[0];
+  const playedSorted = sortByDate(played);
+  const last = playedSorted[playedSorted.length-1];
   const sName = STATE.seasons[STATE.activeSeason]?.name || "";
 
   let h = `<div class="shdr" style="margin-top:0">${sName} — Übersicht</div>`;
@@ -1106,7 +1056,7 @@ function renderOverview() {
 // ═══════════════════════════════════════
 function renderSaison() {
   const gs = games();
-  const played = gs.filter(isPlayed).reverse();
+  const played = sortByDate(gs.filter(isPlayed)).reverse();
   let h = `<div class="shdr" style="margin-top:0">Gespielte Spiele (${played.length})</div>`;
   if(!played.length) h += `<div style="color:var(--muted);font-size:13px;padding:20px 0;text-align:center">Noch keine Spiele eingetragen.</div>`;
   played.forEach(g => h += gameCardHTML(g, true));
@@ -1123,6 +1073,12 @@ function renderTorjaeger() {
 
   const medals = ["&#129351;","&#129352;","&#129353;"];
   let h = `<div class="shdr" style="margin-top:0">Torjägerliste · ${STATE.seasons[STATE.activeSeason]?.name||""}</div>`;
+
+  const nlRang = STATE.seasons[STATE.activeSeason]?.nuliga?.ranglisten;
+  if(nlRang && nlRang.length) {
+    h += `<div style="font-size:11px;color:var(--muted);margin-bottom:10px">Zum Abgleich mit der offiziellen Zählung:</div>`;
+    nlRang.forEach(r => { h += `<a class="nl-btn" href="${r.url}" target="_blank" rel="noopener">${r.label}</a>`; });
+  }
 
   if(!scorers.length) {
     h += `<div style="color:var(--muted);font-size:13px;padding:20px 0;text-align:center">Noch keine Torschützen erfasst.</div>`;
@@ -1239,7 +1195,7 @@ function renderSpieler() {
 // ═══════════════════════════════════════
 function renderSpielplan() {
   const gs = games();
-  const upcoming = gs.filter(g=>!isPlayed(g));
+  const upcoming = sortByDate(gs.filter(g=>!isPlayed(g)));
   let h = `<div style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.6">Tippe auf einen Link — nuLiga öffnet sich im Browser.</div>`;
   const nl = STATE.seasons[STATE.activeSeason]?.nuliga;
   if(nl) {
@@ -1536,7 +1492,7 @@ function renderHLTorjaeger(hl, idx) {
     if(allMatches.length) {
       h += `<div style="margin-top:12px;padding:10px;background:rgba(30,111,224,.06);border:1px solid var(--b2);border-radius:8px">
         <div style="font-family:'Rajdhani',sans-serif;font-size:12px;font-weight:700;color:var(--blue2);margin-bottom:8px">&#9998; Torschützen erfassen</div>
-        <div style="font-size:10px;color:var(--muted);margin-bottom:8px">Format: Leon 5 Tore; Max 3 Tore (7M 1/2) · Nur HSG CII Tore eintragen</div>`;
+        <div style="font-size:10px;color:var(--muted);margin-bottom:8px">Format: Leon 5 Tore; Max 3 Tore (7M 1/2); Jonas 0 Tore · Nur HSG CII Tore eintragen · auch Spieler ohne Tor mit "0 Tore" angeben</div>`;
       allMatches.forEach((item, ai) => {
         const isCII = item.teamHome.includes("CII") || item.teamAway.includes("CII");
         if(isCII) {
@@ -2398,145 +2354,13 @@ function saveGruppenEingabe() {
   });
 }
 
-function songsSubTab(tab) {
-  STATE.songsTab = tab;
-  renderSongs();
-}
-
-function renderSongs() {
-  const el = document.getElementById("view-songs");
-  const tab = STATE.songsTab || "teamsongs";
-  let h = `<div class="shdr" style="margin-top:0">&#127925; Songs &middot; HSG Unterweser CII</div>`;
-  h += `<div class="hl-tabs">
-    <div class="hl-tab ${tab==='teamsongs'?'on':''}" onclick="songsSubTab('teamsongs')">&#127925; Teamsongs</div>
-    <div class="hl-tab ${tab==='jingles'?'on':''}" onclick="songsSubTab('jingles')">&#9917; Tor-Jingles</div>
-  </div>`;
-  h += tab==='jingles' ? renderJinglesHTML() : renderTeamsongsHTML();
-  el.innerHTML = h;
-}
-
-function renderTeamsongsHTML() {
-  if (!SONGS.length) {
-    return `<div style="color:var(--muted);font-size:12px;padding:20px 0;text-align:center">Noch keine Songs hinterlegt.</div>`;
-  }
-  const list = SONGS.map(s => `
-    <div style="background:var(--bg2);border:1px solid var(--b1);border-radius:10px;padding:12px;margin-bottom:10px">
-      <div style="font-family:'Rajdhani',sans-serif;font-weight:700;color:var(--white);font-size:15px;margin-bottom:8px">
-        &#127925; ${s.title}
-      </div>
-      <audio controls preload="none" style="width:100%">
-        <source src="${SONG_BASE}${encodeURIComponent(s.file)}" type="${audioMime(s.file)}"/>
-        Dein Browser unterstützt keine Audiowiedergabe.
-      </audio>
-    </div>`).join("");
-  return `
-    <div style="font-size:11px;color:var(--muted);margin-bottom:10px">${SONGS.length} Song(s) &middot; Nur zur internen Nutzung</div>
-    ${list}
-    <div style="padding:16px;text-align:center;font-size:11px;color:var(--muted)">&#169; Interne Vereinsaufnahmen</div>`;
-}
-
-// ─── Tor-Jingles: Abstimmung ────────────────────────────────────────────
-// Abstimmung per Dropdown aus dem echten Kader (Vorname + Trikotnummer statt
-// Freitext), damit niemand einen erfundenen Namen eintragen kann. Stimmen
-// werden pro Spieler-ID gespeichert (nicht als Liste) — stimmt derselbe
-// Spieler erneut ab, wird seine vorherige Stimme überschrieben statt doppelt
-// gezählt. Das localStorage-Flag ist nur eine Erinnerung fürs selbe Gerät,
-// keine echte Zugangskontrolle (die App hat keine Nutzer-Accounts).
-function jingleVoterOptions(selectedId) {
-  const players = (STATE.players||[]).filter(p=>!istBetreuerstab(p)).slice().sort((a,b)=>{
-    const na = a.nummer==null||a.nummer===""?999:parseInt(a.nummer);
-    const nb = b.nummer==null||b.nummer===""?999:parseInt(b.nummer);
-    return na-nb;
-  });
-  const opts = players.map(p =>
-    `<option value="${p.id}" ${p.id===selectedId?'selected':''}>${p.nummer!=null&&p.nummer!==''?'#'+p.nummer+' ':''}${p.vorname||'(ohne Namen)'}</option>`
+function renderLinks() {
+  const el = document.getElementById("view-links");
+  let h = `<div class="shdr" style="margin-top:0">&#128279; Links &middot; HSG Unterweser CII</div>`;
+  h += LINKS.map(l =>
+    `<a class="nl-btn" href="${l.url}" target="_blank" rel="noopener" style="padding:16px;font-size:15px">${l.icon} ${l.label}</a>`
   ).join("");
-  return `<option value="">– Spieler auswählen –</option>${opts}`;
-}
-
-function jingleTally() {
-  const counts = {};
-  Object.values(STATE.jingleVotes||{}).forEach(v => { counts[v.jingleId] = (counts[v.jingleId]||0)+1; });
-  return counts;
-}
-
-function renderJinglesHTML() {
-  const players = (STATE.players||[]).filter(p=>!istBetreuerstab(p));
-  const canVote = players.length > 0;
-  let lastId = "";
-  try { lastId = localStorage.getItem("hsg_jingleVoterId") || ""; } catch(e) {}
-  if(lastId && !players.some(p=>p.id===lastId)) lastId = "";
-  const currentVote = lastId ? STATE.jingleVotes[lastId] : null;
-  const currentTitle = currentVote ? (JINGLES.find(j=>j.id===currentVote.jingleId)||{}).title : null;
-
-  let h = !canVote
-    ? `<div style="color:var(--muted);font-size:12px;padding:10px 0 14px;text-align:center">Abstimmung erst möglich, wenn Spieler im Team angelegt sind. Anhören geht trotzdem.</div>`
-    : `<div style="background:var(--bg2);border:1px solid var(--b1);border-radius:10px;padding:12px;margin-bottom:12px">
-    <label>Wer stimmt ab?</label>
-    <select id="jingleVoter" onchange="onJingleVoterChange()">${jingleVoterOptions(lastId)}</select>
-    ${currentTitle ? `<div style="font-size:11px;color:var(--blue2);margin-top:-4px">Du hast aktuell für &bdquo;${currentTitle}&ldquo; gestimmt.</div>` : ''}
-  </div>`;
-
-  if(!JINGLES.length) {
-    return h + `<div style="color:var(--muted);font-size:12px;padding:20px 0;text-align:center">Noch keine Tor-Jingles hinterlegt.</div>`;
-  }
-
-  const counts = jingleTally();
-  const totalVotes = Object.values(counts).reduce((a,b)=>a+b,0);
-  const maxVotes = Math.max(1, ...Object.values(counts));
-
-  const list = JINGLES.map(j => {
-    const c = counts[j.id]||0;
-    const pct = totalVotes ? Math.round(c/totalVotes*100) : 0;
-    const barPct = Math.round(c/maxVotes*100);
-    const isMine = !!(currentVote && currentVote.jingleId === j.id);
-    return `<div style="background:var(--bg2);border:1px solid ${isMine?'var(--blue2)':'var(--b1)'};border-radius:10px;padding:12px;margin-bottom:10px">
-      <div style="font-family:'Rajdhani',sans-serif;font-weight:700;color:var(--white);font-size:15px;margin-bottom:8px">
-        &#9917; ${j.title}${isMine?' <span style="font-size:10px;color:var(--blue2);font-weight:700">&#9989; deine Stimme</span>':''}
-      </div>
-      <audio controls preload="none" style="width:100%;margin-bottom:8px">
-        <source src="${JINGLE_BASE}${encodeURIComponent(j.file)}" type="${audioMime(j.file)}"/>
-        Dein Browser unterstützt keine Audiowiedergabe.
-      </audio>
-      <div class="scorer-bar-wrap"><div class="scorer-bar" style="width:${barPct}%"></div></div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:6px">
-        <span style="font-size:10px;color:var(--muted)">${c} Stimme(n) &middot; ${pct}%</span>
-        ${canVote ? `<button class="btn ${isMine?'btn-d':'btn-p'} btn-sm" style="margin:0;width:auto;padding:6px 14px" onclick="castJingleVote('${j.id}')">${isMine?'Stimme ändern':'Abstimmen'}</button>` : ''}
-      </div>
-    </div>`;
-  }).join("");
-
-  h += `<div style="font-size:11px;color:var(--muted);margin-bottom:10px">${totalVotes} Stimme(n) insgesamt &middot; Ergebnis für alle sichtbar</div>`;
-  h += list;
-  if(STATE.isAdmin) {
-    h += `<button class="btn btn-d btn-sm" style="margin-top:10px" onclick="resetJingleVotes()">&#128465; Alle Stimmen zurücksetzen (Admin)</button>`;
-  }
-  return h;
-}
-
-function onJingleVoterChange() {
-  const id = document.getElementById("jingleVoter").value;
-  try { if(id) localStorage.setItem("hsg_jingleVoterId", id); } catch(e) {}
-  renderSongs();
-}
-
-function castJingleVote(jingleId) {
-  const voterId = document.getElementById("jingleVoter")?.value;
-  if(!voterId) { toast("&#10006; Bitte zuerst Spieler auswählen"); return; }
-  const player = (STATE.players||[]).find(p=>p.id===voterId);
-  if(!player) return;
-  STATE.jingleVotes = STATE.jingleVotes || {};
-  STATE.jingleVotes[voterId] = {jingleId, ts: Date.now()};
-  try { localStorage.setItem("hsg_jingleVoterId", voterId); } catch(e) {}
-  renderSongs(); // sofortige Anzeige der eigenen Stimme, nicht erst nach dem Sheets-Roundtrip
-  saveAll("jingleVotes").then(ok => { if(!ok) toast("&#9651; Lokal gespeichert"); });
-}
-
-function resetJingleVotes() {
-  if(!confirm("Wirklich alle Stimmen zurücksetzen?")) return;
-  STATE.jingleVotes = {};
-  renderSongs();
-  saveAll("jingleVotesReset").then(ok => { toast(ok?"&#9989; Zurückgesetzt":"&#9651; Lokal gespeichert"); });
+  el.innerHTML = h;
 }
 
 // ═══════════════════════════════════════
@@ -2754,7 +2578,7 @@ function renderEnter() {
     <button class="btn btn-g btn-sm" onclick="backupData()">&#128190; Daten jetzt sichern</button>
   </div>
   <div class="card" style="border-color:rgba(240,165,0,.3)">
-    <div style="font-size:11px;color:var(--muted);margin-bottom:8px">Spielt eine zuvor gesicherte <code>hsg_backup_&lt;Datum&gt;.json</code> zurück. <strong style="color:var(--amber2)">Achtung:</strong> Ersetzt Spielpläne, Highlights, Team, Tor-Jingle-Stimmen und Presse-Artikel vollständig durch den Inhalt der Datei — nur nutzen, um Daten nach einem Verlust wiederherzustellen.</div>
+    <div style="font-size:11px;color:var(--muted);margin-bottom:8px">Spielt eine zuvor gesicherte <code>hsg_backup_&lt;Datum&gt;.json</code> zurück. <strong style="color:var(--amber2)">Achtung:</strong> Ersetzt Spielpläne, Highlights, Team und Presse-Artikel vollständig durch den Inhalt der Datei — nur nutzen, um Daten nach einem Verlust wiederherzustellen.</div>
     <input type="file" id="restoreFile" accept="application/json,.json" style="margin-bottom:8px"/>
     <button class="btn btn-d btn-sm" onclick="restoreBackup()">&#9888; Backup wiederherstellen</button>
   </div>`;
@@ -2775,7 +2599,7 @@ function renderEnter() {
     <div style="font-family:'Rajdhani',sans-serif;font-size:15px;font-weight:700;color:var(--white)">NBoeger</div>
     <div style="font-size:11px;color:var(--muted);margin-top:2px">Systemverantwortlicher &amp; Entwickler</div>
     <a href="mailto:nboeger.nb@gmail.com" style="display:inline-block;margin-top:6px;font-size:11px;color:var(--blue2);text-decoration:none">nboeger.nb@gmail.com</a>
-    <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--b1);font-size:10px;color:var(--muted)">HSG Unterweser CII · App Version 7.0</div>
+    <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--b1);font-size:10px;color:var(--muted)">HSG Unterweser CII · App Version 8.0</div>
   </div>`;
 
   el.innerHTML = h;
@@ -2795,8 +2619,9 @@ function gameFormHTML(g) {
       <div><label>Tore Heim</label><input type="number" id="eScoreH" value="${g.scoreH??''}"/></div>
       <div><label>Tore Gast</label><input type="number" id="eScoreA" value="${g.scoreA??''}"/></div>
     </div>
-    <label>Torschützen (Leon 5 Tore; Max 3 Tore; Ben 2 Tore (7M 1/1))</label>
+    <label>Torschützen (Leon 5 Tore; Max 3 Tore; Ben 2 Tore (7M 1/1); Jonas 0 Tore)</label>
     <textarea id="eNote" rows="3">${g.note||''}</textarea>
+    <div style="font-size:11px;color:var(--muted);margin:-4px 0 10px">Auch Spieler <strong>ohne Tor</strong> mit "Name 0 Tore" eintragen — sonst zählt die Torjägerliste ihre Einsätze an diesem Spieltag nicht mit und der Schnitt verfälscht sich.</div>
     <label>PDF-Spielbericht URL</label><input id="ePdf" value="${g.pdf||''}"/>
     <label>&#128247; Google-Fotos-Album (Link)</label><input id="eFotoalbum" type="url" inputmode="url" placeholder="https://photos.app.goo.gl/..." value="${safeAlbumUrl(g.fotoalbum)}"/>
   </div>`;
@@ -3302,12 +3127,12 @@ function writeRows(sheet, headers, rows) {
 // ═══════════════════════════════════════
 function renderImpressum() {
   const INFO_URL = "https://nboeger-hsg.github.io/HSG-Unterweser/info.html";
-  const WA_TEXT = encodeURIComponent("🤾 HSG Unterweser CII App – Version 7 ist da!\n\nSpielplan, Torjäger, Turniere & Fotos – alles auf einen Blick.\n\n👉 App öffnen:\nhttps://nboeger-hsg.github.io/HSG-Unterweser/\n\n📲 Anleitung zum Speichern auf dem Startbildschirm:\nhttps://nboeger-hsg.github.io/HSG-Unterweser/info.html");
+  const WA_TEXT = encodeURIComponent("🤾 HSG Unterweser CII App – Version 8 ist da!\n\nSpielplan, Torjäger, Presse, Links & Fotos – alles auf einen Blick.\n\n👉 App öffnen:\nhttps://nboeger-hsg.github.io/HSG-Unterweser/\n\n📲 Anleitung zum Speichern auf dem Startbildschirm:\nhttps://nboeger-hsg.github.io/HSG-Unterweser/info.html");
   const WA_URL = "https://wa.me/?text=" + WA_TEXT;
   const infoCard = `
     <div style="background:linear-gradient(135deg,rgba(30,111,224,.15),rgba(30,111,224,.05));border:1px solid rgba(30,111,224,.35);border-radius:14px;padding:18px;margin-bottom:14px;text-align:center">
       <div style="font-size:28px;margin-bottom:8px">🆕</div>
-      <div style="font-family:'Rajdhani',sans-serif;font-size:16px;font-weight:700;color:var(--white);margin-bottom:4px">Was ist neu in Version 7?</div>
+      <div style="font-family:'Rajdhani',sans-serif;font-size:16px;font-weight:700;color:var(--white);margin-bottom:4px">Was ist neu in Version 8?</div>
       <div style="font-size:12px;color:var(--muted);margin-bottom:14px">Alle Neuerungen & Installationsanleitung</div>
       <a href="${INFO_URL}" target="_blank" style="display:block;padding:11px;background:var(--blue);border-radius:10px;font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#fff;text-decoration:none;margin-bottom:8px">&#128065; Info-Seite öffnen</a>
       <a href="${WA_URL}" target="_blank" style="display:block;padding:11px;background:rgba(37,211,102,.15);border:1px solid rgba(37,211,102,.3);border-radius:10px;font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:#25d366;text-decoration:none">&#128172; Per WhatsApp teilen</a>
@@ -3339,6 +3164,7 @@ function renderImpressum() {
       <div style="font-size:11px;color:var(--muted);margin-bottom:6px">Widerspruch oder Fragen:</div>
       <a href="mailto:nboeger.nb@gmail.com?subject=Datenschutz%20HSG%20App" style="font-family:'Rajdhani',sans-serif;font-size:14px;font-weight:700;color:var(--amber);text-decoration:none">&#9993; nboeger.nb@gmail.com</a>
     </div>
+    <a href="https://drive.google.com/file/d/182ydi8kes4_jvoL8CFlsRgo3L9zwPNdq/view?usp=sharing" target="_blank" rel="noopener" style="display:block;margin-top:10px;padding:11px;background:rgba(90,174,255,.08);border:1px solid rgba(90,174,255,.25);border-radius:10px;text-align:center;font-family:'Rajdhani',sans-serif;font-size:12px;font-weight:700;letter-spacing:.4px;color:var(--blue2);text-decoration:none">&#128196; Team-Einverständniserklärung ansehen</a>
   </div>
 
   <div class="shdr">Impressum</div>
@@ -3358,14 +3184,14 @@ function renderImpressum() {
   <div class="card">
     ${[
       {titel:"1. Verantwortliche Person",text:"NBoeger, nboeger.nb@gmail.com. Privatperson, kein Vereinsmitglied, ohne offizielle Funktion."},
-      {titel:"2. Gespeicherte Daten",text:"Spieldaten (Termine, Ergebnisse, Torschützenlisten), Teamfotos und Fotos der Spieler, Highlight-Veranstaltungen, Teamdaten (Vorname, Trikotnummer, Position, Geburtsdatum im Format TT.MM. ohne Jahresangabe), Abstimmungsdaten zu Tor-Jingles (Spieler-Zuordnung ohne weitere Angaben). Keine personenbezogenen Nutzerdaten."},
+      {titel:"2. Gespeicherte Daten",text:"Spieldaten (Termine, Ergebnisse, Torschützenlisten), Teamfotos und Fotos der Spieler, Highlight-Veranstaltungen, Teamdaten (Vorname, Trikotnummer, Position, Geburtsdatum im Format TT.MM. ohne Jahresangabe), Presseartikel zu Spieltagen. Keine personenbezogenen Nutzerdaten."},
       {titel:"3. Spielerdaten & Fotos",text:"Vornamen in Torschützenlisten und Teamfotos sowie im Sammelalbum (Team-Übersicht) betreffen Nachwuchsspieler. Das Sammelalbum erfasst zusätzlich Trikotnummer, Position sowie das Geburtsdatum im Format TT.MM. (Tag und Monat, ohne Geburtsjahr). Rechtsgrundlage: Art. 6 Abs. 1 lit. f DSGVO (berechtigtes Interesse im Sportbetrieb). Widerspruch jederzeit möglich."},
       {titel:"4. Google Sheets",text:"Spieldaten in Google Sheets (Google Ireland Ltd.). Nur Spieldaten, keine Nutzerinformationen. Datenschutz: policies.google.com/privacy"},
       {titel:"5. Lokaler Speicher",text:"Temporärer Cache via localStorage für Offline-Nutzung. Keine personenbezogenen Daten."},
       {titel:"6. Keine Weitergabe",text:"Daten werden nicht verkauft oder für Werbezwecke genutzt."},
       {titel:"7. Kein Tracking",text:"Keine Cookies, kein Analytics, kein Tracking. Keine Nutzerprofile."},
       {titel:"8. Betroffenenrechte",text:"Auskunft, Berichtigung, Löschung (Art. 15–18 DSGVO) per E-Mail an nboeger.nb@gmail.com."},
-      {titel:"9. Externe Links",text:"Links zu nuLiga und PDF-Berichten. Keine Haftung für externe Inhalte."},
+      {titel:"9. Externe Links",text:"Links zu nuLiga, PDF-Berichten sowie im Bereich &bdquo;Links&ldquo; zu WhatsApp, Instagram, YouTube, der HSG-Unterweser-Website und der Sponsorenmappe. Keine Haftung für externe Inhalte."},
     ].map((s,i,arr)=>`<div style="padding:10px 0;${i>0?'border-top:1px solid var(--b1)':''}">
       <div style="font-family:'Rajdhani',sans-serif;font-size:12px;font-weight:700;color:var(--white);margin-bottom:4px">${s.titel}</div>
       <div style="font-size:11px;color:var(--muted);line-height:1.7">${s.text}</div>
@@ -3375,13 +3201,13 @@ function renderImpressum() {
   <div class="shdr">Technische Informationen</div>
   <div class="card">
     ${[
-      ["App-Version","7.0 – HSG Unterweser CII"],
+      ["App-Version","8.0 – HSG Unterweser CII"],
       ["Web-Adresse","nboeger-hsg.github.io/HSG-Unterweser"],
       ["Entwickler","NBoeger"],
       ["Technologie","HTML5 · Vanilla JavaScript · CSS3"],
       ["Datenspeicher","Google Sheets (Google Ireland Ltd.)"],
       ["Offline-Cache","Browser localStorage"],
-      ["Stand","September 2026"],
+      ["Stand","Dezember 2026"],
     ].map(([k,v],i,arr)=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;${i<arr.length-1?'border-bottom:1px solid var(--b1)':''}">
       <span style="font-size:11px;color:var(--muted)">${k}</span>
       <span style="font-size:11px;color:var(--white);font-weight:600;text-align:right;max-width:60%">${v}</span>
@@ -3448,14 +3274,13 @@ function restoreBackup() {
     const gamesCount = Object.values(data.seasons||{}).reduce((n,s)=>n+((s&&s.games)?s.games.length:0),0);
     const hlCount = (data.highlights||[]).length;
     const plCount = (data.players||[]).length;
-    const voteCount = Object.keys(data.jingleVotes||{}).length;
     const piCount = (data.presseIntern||[]).length;
     const peCount = (data.presseExtern||[]).length;
     const sure = confirm(
       "Backup wiederherstellen?\n\n" +
-      gamesCount + " Spiele, " + hlCount + " Highlight(s), " + plCount + " Team-Mitglied(er), " + voteCount + " Jingle-Stimme(n), " +
+      gamesCount + " Spiele, " + hlCount + " Highlight(s), " + plCount + " Team-Mitglied(er), " +
       piCount + " interne(r) und " + peCount + " externe(r) Presseartikel gefunden.\n\n" +
-      "Das ersetzt den kompletten aktuellen Datenstand (Spielpläne, Highlights, Team, Tor-Jingle-Stimmen, Presse) unwiderruflich. Fortfahren?"
+      "Das ersetzt den kompletten aktuellen Datenstand (Spielpläne, Highlights, Team, Presse) unwiderruflich. Fortfahren?"
     );
     if(!sure) return;
 
@@ -3514,13 +3339,6 @@ if(/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
 // closeModal()). Ohne diesen Schutz würde ein Refresh die Eingabe mitten im
 // Tippen zurücksetzen bzw. beim Highlight-Modal STATE.highlights unter der
 // Haube austauschen, während STATE.hlEditId noch auf den alten Index zeigt.
-// Läuft gerade ein Song/Jingle? Dann keinen Hintergrund-Sync und kein
-// Neuaufbau der Ansicht — sonst wird das <audio>-Element ersetzt und die
-// Wiedergabe bricht ab (Ursache für Songs, die nach kurzer Zeit stoppen).
-function mediaPlaying() {
-  return Array.from(document.querySelectorAll("audio")).some(a => !a.paused && !a.ended);
-}
-
 function adminMidEdit() {
   return STATE.editId !== null || STATE.editPlayerId !== null || STATE.hlEditId !== null
     || STATE.editPresseInternId !== null || STATE.editPresseExternId !== null;
@@ -3532,11 +3350,11 @@ window.addEventListener("load", () => {
   // (Browser-Tab seit Stunden offen, App-Icon im Hintergrund) auf dem Stand
   // seines letzten Ladens stehen — jede Änderung, die zwischenzeitlich auf
   // einem anderen Gerät gespeichert wurde, bliebe für diesen Tab unsichtbar.
-  setInterval(()=>{ if(!adminMidEdit() && !mediaPlaying()) syncAll(); }, 60000);
+  setInterval(()=>{ if(!adminMidEdit()) syncAll(); }, 60000);
   // Beim Zurückkehren aus dem Hintergrund (Handy-App-Wechsel) sofort neu
   // synchronisieren, statt bis zu 60 Sekunden auf das Intervall zu warten.
   document.addEventListener("visibilitychange", () => {
-    if(document.visibilityState === "visible" && !adminMidEdit() && !mediaPlaying()) syncAll();
+    if(document.visibilityState === "visible" && !adminMidEdit()) syncAll();
   });
 });
 </script>
