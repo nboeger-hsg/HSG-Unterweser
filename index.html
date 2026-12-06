@@ -1219,6 +1219,18 @@ function playerSavesIn(vorname, seasonId) {
   return hit ? (hit.paraden||0) : 0;
 }
 
+// Übergangs-Anzeige für Paraden 26/27: Bevor die neue Kader-Erfassung
+// eingeführt wurde, wurde der Saison-Gesamtstand manuell am Spieler gepflegt
+// (p.paradenAktuell). Historische Spieltage enthalten noch keine
+// "(Paraden N)"-Einträge, daher würde die reine Spieltag-Berechnung den
+// bisherigen Stand sonst auf 0 zurückfallen lassen, obwohl er im Sheet
+// unverändert erhalten bleibt. Zeigt den jeweils höheren Wert — sobald genug
+// neue Spieltage erfasst sind, übernimmt die Berechnung automatisch und
+// nahtlos, ohne dass alte Spieltage rückwirkend nachgetragen werden müssen.
+function paradenAnzeige(p) {
+  return Math.max(playerSavesIn(p.vorname, "2026-27"), parseInt(p.paradenAktuell)||0);
+}
+
 function playerCardHTML(p) {
   const staff = istBetreuerstab(p);
   const placeholder = `<img class="ph-ph" src="icon.png" alt=""/>`;
@@ -1238,7 +1250,7 @@ function playerCardHTML(p) {
     const istTorwart = p.position === "TW";
     stats = `<div class="player-stats">
         <div class="player-stat"><div class="v">${toreNow}</div><div class="l">Tore 26/27</div></div>
-        ${istTorwart?`<div class="player-stat"><div class="v">${playerSavesIn(p.vorname,"2026-27")}</div><div class="l">Paraden 26/27</div></div>`:""}
+        ${istTorwart?`<div class="player-stat"><div class="v">${paradenAnzeige(p)}</div><div class="l">Paraden 26/27</div></div>`:""}
         <div class="player-stat"><div class="v">${torePrev}</div><div class="l">Tore 25/26</div></div>
         ${istTorwart?`<div class="player-stat"><div class="v">${p.paradenVorsaison||0}</div><div class="l">Paraden 25/26</div></div>`:""}
       </div>`;
@@ -2804,7 +2816,7 @@ function playerFormHTML(p) {
     </div>
     <div style="font-size:10px;color:var(--muted);margin:-4px 0 8px">Bei Trainer/Co-Trainer/Betreuer werden Trikotnummer und Tore auf der Karte ausgeblendet.</div>
     <div id="pParadenWrap" style="display:${p.position==='TW'?'block':'none'}">
-      <div style="font-size:11px;color:var(--muted);margin-bottom:8px">Paraden 26/27: <strong style="color:var(--white)">${playerSavesIn(p.vorname,"2026-27")}</strong> — wird automatisch aus den Spieltagen (Kader-Erfassung) berechnet.</div>
+      <div style="font-size:11px;color:var(--muted);margin-bottom:8px">Paraden 26/27: <strong style="color:var(--white)">${paradenAnzeige(p)}</strong> — wird aus den Spieltagen (Kader-Erfassung) berechnet; bis genug neue Spieltage erfasst sind, bleibt der bisherige Stand (${p.paradenAktuell||0}) als Basis erhalten.</div>
       <label>Paraden 25/26 (Vorsaison, manuell)</label><input type="number" min="0" id="pParadenVorsaison" value="${p.paradenVorsaison??''}"/>
     </div>
     <div class="row2">
