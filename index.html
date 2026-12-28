@@ -290,9 +290,9 @@ label{font-size:11px;color:var(--muted);margin-bottom:3px;display:block;letter-s
 <div class="modal-bg" id="pinModal">
   <div class="modal">
     <div style="font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;color:var(--white);margin-bottom:14px">&#128273; Admin-Zugang</div>
-    <input type="password" id="pinInput" placeholder="PIN eingeben" inputmode="numeric" onkeydown="if(event.key==='Enter')checkPin()"/>
-    <div id="pinErr" style="display:none;color:var(--red);font-size:12px;margin-bottom:8px">&#10006; Falscher PIN</div>
-    <button class="btn btn-p" onclick="checkPin()">Anmelden</button>
+    <input type="password" id="pinInput" placeholder="Passwort" autocomplete="current-password" autocapitalize="none" onkeydown="if(event.key==='Enter')checkPin()"/>
+    <div id="pinErr" style="display:none;color:var(--red);font-size:12px;margin-bottom:8px"></div>
+    <button class="btn btn-p" id="pinBtn" onclick="checkPin()">Anmelden</button>
     <button class="btn btn-d" onclick="closeModal('pinModal')">Abbrechen</button>
   </div>
 </div>
@@ -324,7 +324,6 @@ label{font-size:11px;color:var(--muted);margin-bottom:3px;display:block;letter-s
 // ═══════════════════════════════════════
 // KONSTANTEN
 // ═══════════════════════════════════════
-const ADMIN_PIN = "1967";
 const GS_URL = "https://script.google.com/macros/s/AKfycbzXMYtSQugeXZVVk-0BGCLnG6U0p00foR1weGf3cHdHDt_lLfgqnxbyJrWiBydzyuWFYA/exec";
 const FOTO_BASE = "https://nboeger-hsg.github.io/HSG-Unterweser/";
 /* ═══════════════════════════════════════════════════════════════
@@ -504,6 +503,8 @@ const PRESSE_INTERN_SEED = [
 // ═══════════════════════════════════════
 let STATE = {
   isAdmin: false,
+  token: null,          // Sitzung, nur im Arbeitsspeicher
+  pendingSave: null,    // Bereiche, die nach erneuter Anmeldung gespeichert werden
   activeSeason: "2026-27",  // aktuell angezeigte Saison
   activeTab: "overview",
   editId: null,
@@ -557,19 +558,19 @@ function gsReadJSONP() {
   });
 }
 
-async function gsWrite(data) {
-  const writeTs = Date.now();
-  const payload = { action:"write", data:{ ...data, _writeTs:writeTs } };
+async function gsPost(body) {
+  const ctl = new AbortController();
+  const timer = setTimeout(()=>ctl.abort(), 30000);
   try {
-    fetch(GS_URL, { method:"POST", mode:"no-cors", headers:{"Content-Type":"text/plain"}, body:JSON.stringify(payload) });
-  } catch(e) {}
-  const deadline = Date.now() + 10000;
-  while(Date.now() < deadline) {
-    await new Promise(r => setTimeout(r, 2500));
-    const check = await gsReadJSONP();
-    if(check && check._writeTs === writeTs) return true;
-  }
-  return false;
+    const r = await fetch(GS_URL, { method:"POST", headers:{"Content-Type":"text/plain;charset=utf-8"}, body:JSON.stringify(body), signal:ctl.signal });
+    return await r.json();
+  } catch(e) {
+    return { ok:false, reason:"network" };
+  } finally { clearTimeout(timer); }
+}
+
+async function gsWrite(data, force) {
+  return gsPost({ action:"write", token:STATE.token, force:!!force, data });
 }
 
 // ═══════════════════════════════════════
@@ -752,7 +753,16 @@ function mergeHighlightsById(freshHighlights, localHighlights) {
 // "jingleVotesReset" (Sonderfall für "alle Stimmen zurücksetzen") — als
 // String oder Array. Ohne Angabe werden (wie bisher) alle Bereiche als
 // geändert behandelt.
-async function saveAll(dirtySections) {
+const SAVE_FEHLER = {
+  unauthorized: "Anmeldung abgelaufen. Bitte neu anmelden, dann wird gespeichert.",
+  too_many_deleted: "Nicht gespeichert: Es würden zu viele Einträge verschwinden.",
+  invalid_data: "Nicht gespeichert: Daten unvollständig.",
+  busy: "Gerade speichert ein anderes Gerät. Bitte noch einmal versuchen.",
+  network: "Keine sichere Antwort vom Server. Bitte neu laden und prüfen."
+};
+async function saveAll(dirtySections, force) {
+  // Besucher schreiben nie: automatische Reparaturen bleiben auf ihrem Gerät.
+  if (!STATE.isAdmin || !STATE.token) return false;
   const dirty = new Set(dirtySections
     ? (Array.isArray(dirtySections) ? dirtySections : [dirtySections])
     : ["seasons","highlights","players","jingleVotes","presseIntern","presseExtern"]);
@@ -836,14 +846,20 @@ async function saveAll(dirtySections) {
   }
 
   LS.set("hsg_v7", {seasons: STATE.seasons, highlights: STATE.highlights, players: STATE.players, jingleVotes: STATE.jingleVotes, presseIntern: STATE.presseIntern, presseExtern: STATE.presseExtern});
-  const ok = await gsWrite({
+  const antwort = await gsWrite({
     seasons: STATE.seasons,
     highlights: STATE.highlights,
     players: STATE.players,
     jingleVotes: STATE.jingleVotes,
     presseIntern: STATE.presseIntern,
     presseExtern: STATE.presseExtern,
-  });
+  }, force);
+  const ok = antwort.ok === true;
+  if (ok) STATE.pendingSave = null;
+  if (antwort.reason === "unauthorized") {
+    STATE.pendingSave = Array.from(new Set([...(STATE.pendingSave||[]), ...dirty]));
+    STATE.token = null; STATE.isAdmin = false; updateAdminUI(); openPin();
+  }
   if (ok && dirty.has("players")) STATE._deletedPlayerIds = [];
   if (ok && dirty.has("highlights")) STATE._deletedHighlightIds = [];
   if (ok && dirty.has("presseIntern")) STATE._deletedPresseInternIds = [];
@@ -851,8 +867,9 @@ async function saveAll(dirtySections) {
   if(ok) {
     setBanner("&#9679; Google Sheets verbunden", true);
   } else {
-    setBanner("&#9651; Speichern fehlgeschlagen — nur lokal gespeichert!", false);
-    toast("&#9888; Google Sheets nicht erreichbar", true);
+    const grund = SAVE_FEHLER[antwort.reason] || "Speichern fehlgeschlagen.";
+    setBanner("&#9651; " + grund, false);
+    toast("&#9888; " + grund, true);
   }
   return ok;
 }
@@ -2549,7 +2566,7 @@ function renderEnter() {
     el.innerHTML = `<div style="text-align:center;padding:40px">
       <div style="font-size:48px;margin-bottom:16px">&#128273;</div>
       <div style="font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;color:var(--white);margin-bottom:8px">Admin-Bereich</div>
-      <div style="font-size:13px;color:var(--muted);margin-bottom:20px">Bitte mit PIN anmelden.</div>
+      <div style="font-size:13px;color:var(--muted);margin-bottom:20px">Bitte mit Passwort anmelden.</div>
       <button class="btn btn-p" style="max-width:200px;margin:0 auto" onclick="openPin()">&#128273; Anmelden</button>
     </div>`;
     return;
@@ -2701,15 +2718,8 @@ function renderEnter() {
     <button class="btn btn-d btn-sm" onclick="restoreBackup()">&#9888; Backup wiederherstellen</button>
   </div>`;
 
-  // Apps Script
-  h += `<div class="shdr">Google Sheets</div>
-  <div class="card">
-    <div style="font-size:11px;color:var(--muted);margin-bottom:8px">Apps Script Code für Google Sheets (JSONP-kompatibel)</div>
-    <button class="btn btn-g btn-sm" onclick="copyAppsScript()">&#128203; Apps Script Code kopieren</button>
-  </div>`;
-
   // Logout
-  h += `<button class="btn btn-d" style="margin-top:8px" onclick="STATE.isAdmin=false;updateAdminUI();renderEnter()">&#128274; Admin-Modus beenden</button>`;
+  h += `<button class="btn btn-d" style="margin-top:8px" onclick="abmelden()">&#128274; Admin-Modus beenden</button>`;
 
   // Systeminformation
   h += `<div style="margin-top:20px;padding:14px;background:var(--panel);border:1px solid var(--b1);border-radius:var(--r);text-align:center">
@@ -3083,223 +3093,6 @@ function addNewGame() {
   showTab("enter", enterTab);
 }
 
-function copyAppsScript() {
-  const code = `// HSG Unterweser CII — Apps Script Backend (v2: echte Tabellenblätter statt
-// ein JSON-Block in Zelle A1). Speichert Spiele, Team, Highlights und
-// Tor-Jingle-Stimmen jeweils in eigenen, unabhängig wachsenden Tabellenblättern
-// statt in einer gemeinsamen Zelle mit hartem 50.000-Zeichen-Limit.
-// Die App selbst spricht weiterhin dieselbe JSON-Form (seasons/highlights/
-// players/jingleVotes) — an der Web-App muss dafür nichts geändert werden.
-
-var SHEET_ID = "1VdO0KffN_CJ29Pq73OfrylFa9YfR12Aqj0rXoL7jcjI";
-var SEASONS_HEADERS = ["season","name","rank"];
-var GAMES_HEADERS = ["id","season","date","time","round","isHome","teamHome","teamAway","scoreH","scoreA","venue","pdf","note","fotoalbum"];
-var PLAYERS_HEADERS = ["id","vorname","nachname","nummer","position","geburtstag","fotoUrl","lieblingsfarbe","lieblingstier","lieblingsessen","paradenAktuell","paradenVorsaison"];
-var VOTES_HEADERS = ["playerId","jingleId","ts"];
-var HIGHLIGHTS_HEADERS = ["id","name","typ","ort","datum","beschreibung","website","extra_json"];
-var PRESSE_INTERN_HEADERS = ["id","season","gameId","titel","datum","datei"];
-var PRESSE_EXTERN_HEADERS = ["id","season","titel","quelle","datum","pdfDatei","link"];
-
-function doGet(e) {
-  var ss = SpreadsheetApp.openById(SHEET_ID);
-  var action = e.parameter.action || "read";
-  var cb = e.parameter.callback;
-  if (action === "write") return respond({ok:true}, cb);
-  return respond({ok:true, data: readAll(ss)}, cb);
-}
-
-function doPost(e) {
-  var ss = SpreadsheetApp.openById(SHEET_ID);
-  try {
-    var body = JSON.parse(e.postData.contents);
-    if (body.action === "write" && body.data) writeAll(ss, body.data);
-  } catch (err) {}
-  return ContentService.createTextOutput(JSON.stringify({ok:true})).setMimeType(ContentService.MimeType.JSON);
-}
-
-function respond(payload, cb) {
-  var json = JSON.stringify(payload);
-  if (cb) return ContentService.createTextOutput(cb + "(" + json + ")").setMimeType(ContentService.MimeType.JAVASCRIPT);
-  return ContentService.createTextOutput(json).setMimeType(ContentService.MimeType.JSON);
-}
-
-function readAll(ss) {
-  var metaRows = readRows(getSheet(ss, "Meta", SEASONS_HEADERS));
-  var gameRows = readRows(getSheet(ss, "Spiele", GAMES_HEADERS));
-  var playerRows = readRows(getSheet(ss, "Spieler", PLAYERS_HEADERS));
-  var voteRows = readRows(getSheet(ss, "JingleVotes", VOTES_HEADERS));
-  var hlRows = readRows(getSheet(ss, "Highlights", HIGHLIGHTS_HEADERS));
-  var piRows = readRows(getSheet(ss, "PresseIntern", PRESSE_INTERN_HEADERS));
-  var peRows = readRows(getSheet(ss, "PresseExtern", PRESSE_EXTERN_HEADERS));
-
-  var seasons = {};
-  metaRows.forEach(function(r) {
-    seasons[String(r.season)] = { name: r.name || "", rank: (r.rank === "" || r.rank == null) ? null : Number(r.rank), games: [] };
-  });
-  gameRows.forEach(function(g) {
-    var sid = String(g.season);
-    if (!seasons[sid]) seasons[sid] = { name: "", rank: null, games: [] };
-    var game = {
-      id: String(g.id), date: g.date || "", time: g.time || "", round: g.round || "",
-      isHome: g.isHome === true || g.isHome === "true" || g.isHome === "TRUE" || g.isHome === 1,
-      teamHome: g.teamHome || "", teamAway: g.teamAway || "", venue: g.venue || "",
-      pdf: g.pdf || "", note: g.note || "", fotoalbum: g.fotoalbum || ""
-    };
-    if (g.scoreH !== "" && g.scoreH != null) game.scoreH = Number(g.scoreH);
-    if (g.scoreA !== "" && g.scoreA != null) game.scoreA = Number(g.scoreA);
-    seasons[sid].games.push(game);
-  });
-
-  var players = playerRows.map(function(p) {
-    var obj = {
-      id: String(p.id), vorname: p.vorname || "", nachname: p.nachname || "", nummer: (p.nummer === "" || p.nummer == null) ? "" : p.nummer,
-      position: p.position || "", geburtstag: p.geburtstag || "", fotoUrl: p.fotoUrl || "",
-      lieblingsfarbe: p.lieblingsfarbe || "", lieblingstier: p.lieblingstier || "", lieblingsessen: p.lieblingsessen || ""
-    };
-    if (p.paradenAktuell !== "" && p.paradenAktuell != null) obj.paradenAktuell = Number(p.paradenAktuell);
-    if (p.paradenVorsaison !== "" && p.paradenVorsaison != null) obj.paradenVorsaison = Number(p.paradenVorsaison);
-    return obj;
-  });
-
-  var jingleVotes = {};
-  voteRows.forEach(function(v) {
-    if (!v.playerId) return;
-    jingleVotes[String(v.playerId)] = { jingleId: v.jingleId, ts: Number(v.ts) };
-  });
-
-  var highlights = hlRows.map(function(h) {
-    var extra = {};
-    try { extra = JSON.parse(h.extra_json || "{}"); } catch (err) {}
-    var base = { id: String(h.id), name: h.name || "", typ: h.typ || "", ort: h.ort || "", datum: h.datum || "", beschreibung: h.beschreibung || "", website: h.website || "" };
-    for (var k in extra) base[k] = extra[k];
-    return base;
-  });
-
-  var presseIntern = piRows.map(function(p) {
-    return { id: String(p.id), season: String(p.season||""), gameId: String(p.gameId||""), titel: p.titel||"", datum: p.datum||"", datei: p.datei||"" };
-  });
-
-  var presseExtern = peRows.map(function(p) {
-    return { id: String(p.id), season: String(p.season||""), titel: p.titel||"", quelle: p.quelle||"", datum: p.datum||"", pdfDatei: p.pdfDatei||"", link: p.link||"" };
-  });
-
-  return { seasons: seasons, highlights: highlights, players: players, jingleVotes: jingleVotes, presseIntern: presseIntern, presseExtern: presseExtern };
-}
-
-function writeAll(ss, data) {
-  if (data.seasons) {
-    var metaRows = [];
-    var gameRows = [];
-    // Fotoalbum-Schutz: Clients ohne das Feld (alte App-Version) liefern kein
-    // fotoalbum mit -> vorhandenen Wert aus dem Sheet beibehalten.
-    var altAlben = {};
-    readRows(getSheet(ss, "Spiele", GAMES_HEADERS)).forEach(function(r) {
-      if (r.fotoalbum) altAlben[String(r.id)] = r.fotoalbum;
-    });
-    Object.keys(data.seasons).forEach(function(sid) {
-      var s = data.seasons[sid] || {};
-      metaRows.push({ season: sid, name: s.name || "", rank: (s.rank == null ? "" : s.rank) });
-      (s.games || []).forEach(function(g) {
-        gameRows.push({
-          id: g.id, season: sid, date: g.date || "", time: g.time || "", round: g.round || "",
-          isHome: !!g.isHome, teamHome: g.teamHome || "", teamAway: g.teamAway || "",
-          scoreH: (g.scoreH === undefined ? "" : g.scoreH), scoreA: (g.scoreA === undefined ? "" : g.scoreA),
-          venue: g.venue || "", pdf: g.pdf || "", note: g.note || "",
-          fotoalbum: (g.fotoalbum !== undefined) ? (g.fotoalbum || "") : (altAlben[String(g.id)] || "")
-        });
-      });
-    });
-    writeRows(getSheet(ss, "Meta", SEASONS_HEADERS), SEASONS_HEADERS, metaRows);
-    writeRows(getSheet(ss, "Spiele", GAMES_HEADERS), GAMES_HEADERS, gameRows);
-  }
-
-  if (data.players) {
-    var playerRows = data.players.map(function(p) {
-      return {
-        id: p.id, vorname: p.vorname || "", nachname: p.nachname || "", nummer: (p.nummer == null ? "" : p.nummer),
-        position: p.position || "", geburtstag: p.geburtstag || "", fotoUrl: p.fotoUrl || "",
-        lieblingsfarbe: p.lieblingsfarbe || "", lieblingstier: p.lieblingstier || "", lieblingsessen: p.lieblingsessen || "",
-        paradenAktuell: (p.paradenAktuell == null ? "" : p.paradenAktuell),
-        paradenVorsaison: (p.paradenVorsaison == null ? "" : p.paradenVorsaison)
-      };
-    });
-    writeRows(getSheet(ss, "Spieler", PLAYERS_HEADERS), PLAYERS_HEADERS, playerRows);
-  }
-
-  if (data.jingleVotes) {
-    var voteRows = Object.keys(data.jingleVotes).map(function(playerId) {
-      var v = data.jingleVotes[playerId] || {};
-      return { playerId: playerId, jingleId: v.jingleId || "", ts: v.ts || "" };
-    });
-    writeRows(getSheet(ss, "JingleVotes", VOTES_HEADERS), VOTES_HEADERS, voteRows);
-  }
-
-  if (data.highlights) {
-    var hlRows = data.highlights.map(function(h) {
-      var extra = {};
-      var flatKeys = ["id","name","typ","ort","datum","beschreibung","website"];
-      for (var k in h) { if (flatKeys.indexOf(k) === -1) extra[k] = h[k]; }
-      return {
-        id: h.id, name: h.name || "", typ: h.typ || "", ort: h.ort || "",
-        datum: h.datum || "", beschreibung: h.beschreibung || "", website: h.website || "",
-        extra_json: JSON.stringify(extra)
-      };
-    });
-    writeRows(getSheet(ss, "Highlights", HIGHLIGHTS_HEADERS), HIGHLIGHTS_HEADERS, hlRows);
-  }
-
-  if (data.presseIntern) {
-    var piRows = data.presseIntern.map(function(p) {
-      return { id: p.id, season: p.season || "", gameId: p.gameId || "", titel: p.titel || "", datum: p.datum || "", datei: p.datei || "" };
-    });
-    writeRows(getSheet(ss, "PresseIntern", PRESSE_INTERN_HEADERS), PRESSE_INTERN_HEADERS, piRows);
-  }
-
-  if (data.presseExtern) {
-    var peRows = data.presseExtern.map(function(p) {
-      return { id: p.id, season: p.season || "", titel: p.titel || "", quelle: p.quelle || "", datum: p.datum || "", pdfDatei: p.pdfDatei || "", link: p.link || "" };
-    });
-    writeRows(getSheet(ss, "PresseExtern", PRESSE_EXTERN_HEADERS), PRESSE_EXTERN_HEADERS, peRows);
-  }
-}
-
-function getSheet(ss, name, headers) {
-  var sheet = ss.getSheetByName(name);
-  if (!sheet) { sheet = ss.insertSheet(name); sheet.appendRow(headers); }
-  else if (sheet.getLastRow() === 0) { sheet.appendRow(headers); }
-  return sheet;
-}
-
-function readRows(sheet) {
-  var values = sheet.getDataRange().getValues();
-  if (values.length < 2) return [];
-  var headers = values[0];
-  var rows = [];
-  for (var i = 1; i < values.length; i++) {
-    var row = values[i];
-    var empty = row.every(function(c) { return c === "" || c === null; });
-    if (empty) continue;
-    var obj = {};
-    for (var j = 0; j < headers.length; j++) obj[headers[j]] = row[j];
-    rows.push(obj);
-  }
-  return rows;
-}
-
-function writeRows(sheet, headers, rows) {
-  sheet.clearContents();
-  sheet.appendRow(headers);
-  if (rows.length === 0) return;
-  var data = rows.map(function(r) {
-    return headers.map(function(h) { var v = r[h]; return (v === undefined || v === null) ? "" : v; });
-  });
-  sheet.getRange(2, 1, data.length, headers.length).setValues(data);
-}`;
-  navigator.clipboard.writeText(code)
-    .then(()=>toast("&#9989; Code kopiert!"))
-    .catch(()=>toast("Kopieren fehlgeschlagen",true));
-}
-
 // ═══════════════════════════════════════
 // IMPRESSUM
 // ═══════════════════════════════════════
@@ -3406,14 +3199,29 @@ function closeModal(id) {
   if(id === "presseModal") document.getElementById("presseModalFrame").src = "about:blank";
 }
 function openPin() { document.getElementById("pinInput").value=""; document.getElementById("pinErr").style.display="none"; openModal("pinModal"); }
-function checkPin() {
-  if(document.getElementById("pinInput").value===ADMIN_PIN) {
-    STATE.isAdmin=true; updateAdminUI(); closeModal("pinModal");
-    toast("&#9989; Admin-Modus aktiviert"); renderEnter();
+async function checkPin() {
+  const feld = document.getElementById("pinInput"), fehler = document.getElementById("pinErr"), knopf = document.getElementById("pinBtn");
+  if(knopf.disabled) return;
+  knopf.disabled = true; fehler.style.display = "none";
+  const r = await gsPost({ action:"login", password: feld.value });
+  knopf.disabled = false; feld.value = "";
+  if(r.ok === true && typeof r.token === "string") {
+    STATE.token = r.token; STATE.isAdmin = true; updateAdminUI(); closeModal("pinModal");
+    toast("&#9989; Admin-Modus aktiviert");
+    if(STATE.pendingSave) {
+      const ok = await saveAll(STATE.pendingSave);
+      if(ok) toast("&#9989; Gespeichert");
+    } else renderEnter();
   } else {
-    document.getElementById("pinErr").style.display="block";
-    document.getElementById("pinInput").value="";
+    fehler.textContent = r.reason === "wrong_password" ? "Falsches Passwort"
+      : r.reason === "network" ? "Server nicht erreichbar" : "Anmeldung ist noch nicht eingerichtet";
+    fehler.style.display = "block";
   }
+}
+function abmelden() {
+  if(STATE.token) gsPost({ action:"logout", token:STATE.token });
+  STATE.token = null; STATE.isAdmin = false; STATE.pendingSave = null;
+  updateAdminUI(); renderEnter();
 }
 function updateAdminUI() {
   document.getElementById("adminDot").style.display=STATE.isAdmin?"block":"none";
@@ -3478,7 +3286,7 @@ function restoreBackup() {
     // Alle Bereiche als geändert markieren: die Datei ist bewusst die neue
     // Wahrheit und soll den (fehlerhaften) Sheet-Stand komplett ersetzen,
     // nicht mit ihm gemergt werden.
-    saveAll(["seasons","highlights","players","jingleVotes","presseIntern","presseExtern"]).then(ok => {
+    saveAll(["seasons","highlights","players","jingleVotes","presseIntern","presseExtern"], true).then(ok => {
       toast(ok ? "&#9989; Backup wiederhergestellt" : "&#9651; Wiederhergestellt, aber Sheet-Sync fehlgeschlagen");
       renderEnter();
       renderActive();
@@ -3518,7 +3326,7 @@ if(/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
 // Tippen zurücksetzen bzw. beim Highlight-Modal STATE.highlights unter der
 // Haube austauschen, während STATE.hlEditId noch auf den alten Index zeigt.
 function adminMidEdit() {
-  return STATE.editId !== null || STATE.editPlayerId !== null || STATE.hlEditId !== null
+  return STATE.pendingSave !== null || STATE.editId !== null || STATE.editPlayerId !== null || STATE.hlEditId !== null
     || STATE.editPresseInternId !== null || STATE.editPresseExternId !== null;
 }
 
